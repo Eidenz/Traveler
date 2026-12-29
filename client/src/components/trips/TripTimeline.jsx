@@ -1,5 +1,6 @@
 // client/src/components/trips/TripTimeline.jsx
 import React, { useState } from 'react';
+import i18n from '../../i18n';
 import { formatDate, findItemsOutsideTrip } from '../../utils/dateUtils';
 import {
   Plus, MapPin, Clock, Calendar, Ticket, FileText,
@@ -40,7 +41,7 @@ const transportTouchesDay = (transport, dateStr) => {
 const formatTransportTime = (transport) => {
   const dep = displayTime(transport.departure_time_exact, transport.departure_time);
   const arr = displayTime(transport.arrival_time_exact, transport.arrival_time);
-  if (!dep) return transport.type || 'Transport';
+  if (!dep) return transport.type || i18n.t('wizard.kindTransport', 'Transport');
   if (!arr) return dep;
 
   const sameDay = !transport.arrival_date || transport.departure_date === transport.arrival_date;
@@ -163,6 +164,7 @@ const TransportMini = ({ transport, onClick, onDocumentClick, members }) => (
 
 // Lodging mini card
 const LodgingMini = ({ lodging, onClick, onDocumentClick, members }) => {
+  const { t } = useTranslation();
   const nights = dayjs(lodging.check_out).diff(dayjs(lodging.check_in), 'day');
 
   return (
@@ -178,7 +180,7 @@ const LodgingMini = ({ lodging, onClick, onDocumentClick, members }) => {
           {lodging.name}
         </p>
         <p className="text-xs text-gray-500 dark:text-gray-400">
-          {nights} {nights === 1 ? 'night' : 'nights'}
+          {nights} {nights === 1 ? t('common.night', 'night') : t('common.nights', 'nights')}
         </p>
       </div>
       <ParticipantAvatars ids={lodging.participant_ids} members={members} />
@@ -632,7 +634,7 @@ const TripTimeline = ({
               {formatDate(trip.start_date, 'MMM D')} - {formatDate(effectiveEnd, 'MMM D, YYYY')}
             </span>
             <span className="mx-1">•</span>
-            {days.length} {days.length === 1 ? 'day' : 'days'}
+            {days.length} {days.length === 1 ? t('common.day', 'day') : t('common.days', 'days')}
           </p>
         </div>
       </div>

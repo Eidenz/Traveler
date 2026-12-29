@@ -304,7 +304,7 @@ const DocumentsModal = ({
           <button className="absolute top-4 right-4 text-white hover:text-gray-300" onClick={closePreview}>
             <X className="w-8 h-8" />
           </button>
-          <img src={previewUrl} alt="Preview" className="max-w-full max-h-full rounded-lg" onClick={e => e.stopPropagation()} />
+          <img src={previewUrl} alt={t('documents.preview', "Preview")} className="max-w-full max-h-full rounded-lg" onClick={e => e.stopPropagation()} />
         </div>
       )}
 

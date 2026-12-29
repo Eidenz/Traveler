@@ -1,5 +1,7 @@
 // client/src/components/trips/TripMap.jsx
 import React, { useEffect, useRef, useState, useCallback } from 'react';
+import { useTranslation } from 'react-i18next';
+import i18n from '../../i18n';
 import mapboxgl from 'mapbox-gl';
 import { MAPBOX_TOKEN } from '../../config/env';
 import 'mapbox-gl/dist/mapbox-gl.css';
@@ -20,6 +22,7 @@ const TripMap = ({
   compact = false, // Mobile/compact mode - hides controls and shows minimal legend
   className = ''
 }) => {
+  const { t } = useTranslation();
   const mapContainer = useRef(null);
   const map = useRef(null);
   const markersRef = useRef([]);
@@ -465,9 +468,9 @@ const TripMap = ({
       color: #1f2937;
     `;
     tooltipEl.textContent =
-      `${point.stepNumber ? `Step ${point.stepNumber}: ` : ''}` +
-      `${point.type === 'transport-from' ? 'From: ' : ''}` +
-      `${point.type === 'transport-to' ? 'To: ' : ''}` +
+      `${point.stepNumber ? `${i18n.t('map.step', 'Step {{number}}', { number: point.stepNumber })}: ` : ''}` +
+      `${point.type === 'transport-from' ? `${i18n.t('map.from', 'From')}: ` : ''}` +
+      `${point.type === 'transport-to' ? `${i18n.t('map.to', 'To')}: ` : ''}` +
       `${point.name ?? ''}`;
 
     el.append(markerEl, tooltipEl);
@@ -854,10 +857,10 @@ const TripMap = ({
             <MapPin className="w-8 h-8 text-gray-400" />
           </div>
           <h3 className="text-lg font-medium text-gray-700 dark:text-gray-300 mb-2">
-            Map unavailable
+            {t('map.unavailable', "Map unavailable")}
           </h3>
           <p className="text-sm text-gray-500 dark:text-gray-400 max-w-xs">
-            Add your Mapbox token to <code className="bg-gray-200 dark:bg-gray-700 px-1.5 py-0.5 rounded text-xs">.env</code> as <code className="bg-gray-200 dark:bg-gray-700 px-1.5 py-0.5 rounded text-xs">VITE_MAPBOX_TOKEN</code>
+            {t('map.notConfigured', 'Maps are not set up on this server.')}
           </p>
         </div>
       </div>
@@ -883,14 +886,14 @@ const TripMap = ({
           <button
             onClick={handleZoomIn}
             className="w-10 h-10 bg-white dark:bg-gray-800 rounded-xl shadow-lg flex items-center justify-center hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
-            title="Zoom in"
+            title={t('map.zoomIn', "Zoom in")}
           >
             <Plus className="w-5 h-5 text-gray-600 dark:text-gray-300" />
           </button>
           <button
             onClick={handleZoomOut}
             className="w-10 h-10 bg-white dark:bg-gray-800 rounded-xl shadow-lg flex items-center justify-center hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
-            title="Zoom out"
+            title={t('map.zoomOut', "Zoom out")}
           >
             <Minus className="w-5 h-5 text-gray-600 dark:text-gray-300" />
           </button>
@@ -898,14 +901,14 @@ const TripMap = ({
           <button
             onClick={toggleMapStyle}
             className="w-10 h-10 bg-white dark:bg-gray-800 rounded-xl shadow-lg flex items-center justify-center hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
-            title="Change map style"
+            title={t('map.changeStyle', "Change map style")}
           >
             <Layers className="w-5 h-5 text-gray-600 dark:text-gray-300" />
           </button>
           <button
             onClick={handleCenter}
             className="w-10 h-10 bg-white dark:bg-gray-800 rounded-xl shadow-lg flex items-center justify-center hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
-            title="Center on trip"
+            title={t('map.center', "Center on trip")}
           >
             <Navigation className="w-5 h-5 text-gray-600 dark:text-gray-300" />
           </button>
@@ -919,22 +922,22 @@ const TripMap = ({
           <div className="flex items-center gap-2 bg-white/90 dark:bg-gray-800/90 backdrop-blur-sm rounded-full px-2 py-1.5 shadow-md text-xs">
             <div className="flex items-center gap-1">
               <span className="text-xs">🎯</span>
-              <span className="text-gray-600 dark:text-gray-300">Trip</span>
+              <span className="text-gray-600 dark:text-gray-300">{t('map.legendTrip', "Trip")}</span>
             </div>
             <div className="w-px h-3 bg-gray-300 dark:bg-gray-600" />
             <div className="flex items-center gap-1">
               <div className="w-3.5 h-3.5 rounded-full bg-violet-500 flex items-center justify-center text-white text-[8px] font-semibold">1</div>
-              <span className="text-gray-600 dark:text-gray-300">Activity</span>
+              <span className="text-gray-600 dark:text-gray-300">{t('map.legendActivity', "Activity")}</span>
             </div>
             <div className="w-px h-3 bg-gray-300 dark:bg-gray-600" />
             <div className="flex items-center gap-1">
               <span className="text-xs">🏨</span>
-              <span className="text-gray-600 dark:text-gray-300">Stay</span>
+              <span className="text-gray-600 dark:text-gray-300">{t('map.legendStay', "Stay")}</span>
             </div>
             <div className="w-px h-3 bg-gray-300 dark:bg-gray-600" />
             <div className="flex items-center gap-1">
               <span className="text-xs">✈️</span>
-              <span className="text-gray-600 dark:text-gray-300">Transport</span>
+              <span className="text-gray-600 dark:text-gray-300">{t('map.legendTransport', "Transport")}</span>
             </div>
           </div>
         </div>
@@ -944,23 +947,23 @@ const TripMap = ({
           <div className="flex flex-col gap-1.5 text-xs">
             <div className="flex items-center gap-2">
               <span className="text-base">🎯</span>
-              <span className="text-gray-600 dark:text-gray-300">Trip location</span>
+              <span className="text-gray-600 dark:text-gray-300">{t('map.legendTripLocation', "Trip location")}</span>
             </div>
             <div className="flex items-center gap-2">
               <div className="w-6 h-6 rounded-full bg-violet-500 flex items-center justify-center text-white text-xs font-semibold">1</div>
-              <span className="text-gray-600 dark:text-gray-300">Activity</span>
+              <span className="text-gray-600 dark:text-gray-300">{t('map.legendActivity', "Activity")}</span>
             </div>
             <div className="flex items-center gap-2">
               <span className="text-base">🏨</span>
-              <span className="text-gray-600 dark:text-gray-300">Lodging</span>
+              <span className="text-gray-600 dark:text-gray-300">{t('map.legendLodging', "Lodging")}</span>
             </div>
             <div className="flex items-center gap-2">
               <div className="w-6 h-6 rounded-full bg-orange-500 flex items-center justify-center text-white text-xs">✈️</div>
-              <span className="text-gray-600 dark:text-gray-300">Transport (From)</span>
+              <span className="text-gray-600 dark:text-gray-300">{t('map.legendFrom', "Transport (From)")}</span>
             </div>
             <div className="flex items-center gap-2">
               <div className="w-6 h-6 rounded-full bg-blue-500 flex items-center justify-center text-white text-xs">✈️</div>
-              <span className="text-gray-600 dark:text-gray-300">Transport (To)</span>
+              <span className="text-gray-600 dark:text-gray-300">{t('map.legendTo', "Transport (To)")}</span>
             </div>
           </div>
         </div>
@@ -971,7 +974,7 @@ const TripMap = ({
         <div className="absolute inset-0 flex items-center justify-center bg-gray-100 dark:bg-gray-800">
           <div className="flex flex-col items-center gap-3">
             <div className="w-10 h-10 border-4 border-accent border-t-transparent rounded-full animate-spin" />
-            <span className="text-sm text-gray-500 dark:text-gray-400">Loading map...</span>
+            <span className="text-sm text-gray-500 dark:text-gray-400">{t('map.loading', "Loading map...")}</span>
           </div>
         </div>
       )}

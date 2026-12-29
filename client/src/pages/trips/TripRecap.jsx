@@ -79,7 +79,9 @@ const TripRecap = () => {
     : null;
   const fmtPersonal = (n) => formatMoney(n, { code: personal?.currency_code, whole: true });
   const transportSummary = Object.entries(transport_types)
-    .map(([type, n]) => `${n} ${type.toLowerCase()}${n > 1 ? 's' : ''}`)
+    // Known kinds get a real plural ("2 buses", not "2 buss"); anything
+    // else is shown as typed
+    .map(([type, n]) => t(`recap.transport.${String(type).toLowerCase()}`, { count: n, defaultValue: `${n} × ${type}` }))
     .join(' · ');
   const maxCategory = shared ? Math.max(1, ...Object.values(shared.category_totals)) : 1;
 

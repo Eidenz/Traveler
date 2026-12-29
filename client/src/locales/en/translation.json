@@ -42,7 +42,24 @@
     "saveChanges": "Save changes",
     "next": "Next",
     "notes": "Notes",
-    "notesPlaceholder": "Any additional information..."
+    "notesPlaceholder": "Any additional information...",
+    "scrollLeft": "Scroll left",
+    "scrollRight": "Scroll right",
+    "toggle": "Toggle",
+    "day": "day",
+    "days": "days",
+    "add": "Add",
+    "all": "All",
+    "copied": "Copied",
+    "darkMode": "Dark mode",
+    "download": "Download",
+    "lightMode": "Light mode",
+    "saving": "Saving...",
+    "searchTrips": "Search trips...",
+    "trip": "trip",
+    "trips": "trips",
+    "undo": "Undo",
+    "select": "Select..."
   },
   "wizard": {
     "basics": "Basics",
@@ -87,7 +104,13 @@
     "myTrips": "My Trips",
     "calendar": "Calendar",
     "createTrip": "New Trip",
-    "today": "Today"
+    "today": "Today",
+    "brainstorm": "Brainstorm",
+    "budget": "Budget",
+    "documents": "Documents",
+    "more": "More",
+    "profile": "Profile",
+    "trips": "Trips"
   },
   "auth": {
     "login": "Sign in",
@@ -148,13 +171,37 @@
     "homeCurrencyHelp": "Shared budget amounts are converted to this for you (ISO code)",
     "logoutOfflineConfirm": "You are offline. Logging out removes the trips and documents saved on this device, and you will not be able to get them back until you are online again. Log out anyway?",
     "registrationClosed": "Sign-up is closed on this server. Ask whoever runs it for an account.",
-    "sessionExpired": "Your session has expired. Please sign in again."
+    "sessionExpired": "Your session has expired. Please sign in again.",
+    "allRights": "All rights reserved.",
+    "benefit1": "Free forever for personal use",
+    "benefit2": "Collaborate with unlimited travelers",
+    "benefit3": "Access your trips offline",
+    "benefit4": "Beautiful timeline & map views",
+    "createAccount": "Create your account",
+    "fair": "Fair",
+    "feature1": "Organize flights, hotels & activities",
+    "feature2": "Share trips with fellow travelers",
+    "good": "Good",
+    "registerSubtitle": "Create an account and start planning unforgettable trips.",
+    "startJourney": "Start your journey",
+    "strong": "Strong",
+    "veryStrong": "Very strong",
+    "weak": "Weak",
+    "welcomeSubtitle": "Plan trips, track expenses, and keep all your travel details in one beautiful place.",
+    "welcomeTitle": "Your next adventure awaits"
   },
   "forgotPassword": {
     "title": "Forgot Password",
     "description": "Enter your email address and we'll send you a link to reset your password.",
     "sendLink": "Send Reset Link",
-    "requestSuccess": "If an account exists for that email, a password reset link has been sent."
+    "requestSuccess": "If an account exists for that email, a password reset link has been sent.",
+    "backToLogin": "Back to login",
+    "checkEmail": "Check your email",
+    "checkSpam": "Didn't receive it? Check your spam folder.",
+    "heroSubtitle": "It happens to the best of us. We'll help you get back to planning your adventures.",
+    "heroTitle": "Don't worry",
+    "sentTo": "We sent a password reset link to",
+    "tryAnother": "Try another email"
   },
   "resetPassword": {
     "title": "Reset Your Password",
@@ -225,7 +272,27 @@
     "yourTripEnds": "Your trip ends — the group continues until {{date}}",
     "accessRevoked": "You no longer have access to this trip",
     "outsideDatesConfirm_one": "{{count}} planned item falls outside these dates. It is kept, but will only appear in an \"Outside the trip dates\" list until you move it or change the dates back. Save anyway?",
-    "outsideDatesConfirm_other": "{{count}} planned items fall outside these dates. They are kept, but will only appear in an \"Outside the trip dates\" list until you move them or change the dates back. Save anyway?"
+    "outsideDatesConfirm_other": "{{count}} planned items fall outside these dates. They are kept, but will only appear in an \"Outside the trip dates\" list until you move them or change the dates back. Save anyway?",
+    "coverPreview": "Cover preview",
+    "active": "Active",
+    "activeTrips": "Active Trips",
+    "create": "New Trip",
+    "createFirstMessage": "Start planning your next adventure",
+    "createSubtitle": "Start planning your next adventure",
+    "dates": "Dates",
+    "descriptionPlaceholder": "A brief description of your trip...",
+    "dropCover": "Drop your cover image here",
+    "expandMap": "Expand map",
+    "hideMap": "Hide map",
+    "locationPlaceholder": "Tokyo, Japan",
+    "noResults": "No trips found",
+    "orClickUpload": "or click to browse",
+    "pastTrips": "Past Trips",
+    "tripDetails": "Trip details",
+    "tripNamePlaceholder": "Summer in Tokyo",
+    "tryDifferentSearch": "Try a different search term",
+    "untitled": "Untitled Trip",
+    "upcomingTrips": "Upcoming Trips"
   },
   "transportation": {
     "title": "Transportation",
@@ -261,7 +328,18 @@
     "deleteSuccess": "Transportation deleted successfully",
     "bannerImage": "Transportation Image",
     "bannerImageDescription": "Add a photo of your transportation",
-    "bannerImagePlaceholder": "Add a photo of your flight, train, bus, etc."
+    "bannerImagePlaceholder": "Add a photo of your flight, train, bus, etc.",
+    "arrivalDatePlaceholder": "Same day",
+    "companyPlaceholder": "e.g. United Airlines",
+    "confirmationCodePlaceholder": "e.g. ABC123",
+    "createSuccess": "Transportation added successfully",
+    "disableLocation": "Don't show on map",
+    "enableLocation": "Show on map",
+    "fromLocationPlaceholder": "e.g. New York (JFK)",
+    "locationDisabled": "Location hidden from map",
+    "noTransportation": "No transportation added",
+    "toLocationPlaceholder": "e.g. London (LHR)",
+    "updateSuccess": "Transportation updated successfully"
   },
   "lodging": {
     "title": "Lodging",
@@ -283,7 +361,12 @@
     "deleteSuccess": "Lodging deleted successfully",
     "bannerImage": "Lodging Image",
     "bannerImageDescription": "Add a photo of your lodging",
-    "bannerImagePlaceholder": "Add a photo of your hotel, Airbnb, etc."
+    "bannerImagePlaceholder": "Add a photo of your hotel, Airbnb, etc.",
+    "addressPlaceholder": "123 Main St, City, Country",
+    "confirmationCodePlaceholder": "e.g. ABC123",
+    "createSuccess": "Lodging added successfully",
+    "namePlaceholder": "e.g. Grand Hotel",
+    "updateSuccess": "Lodging updated successfully"
   },
   "activities": {
     "title": "Activities",
@@ -305,7 +388,12 @@
     "bannerImage": "Activity Image",
     "bannerImageDescription": "Add a photo of your activity",
     "bannerImagePlaceholder": "Add a photo of your tour, excursion, etc.",
-    "upcomingActivities": "Upcoming Activities"
+    "upcomingActivities": "Upcoming Activities",
+    "confirmationCodePlaceholder": "e.g. ABC123",
+    "createSuccess": "Activity added successfully",
+    "locationPlaceholder": "e.g. National Museum",
+    "namePlaceholder": "e.g. Museum Tour",
+    "updateSuccess": "Activity updated successfully"
   },
   "calendar": {
     "title": "Calendar",
@@ -316,7 +404,9 @@
     "noEvents": "No events",
     "upcomingTrips": "Upcoming Trips",
     "noUpcomingTrips": "No upcoming trips",
-    "noUpcomingMessage": "You don't have any upcoming trips. Create a new trip to add it to your calendar."
+    "noUpcomingMessage": "You don't have any upcoming trips. Create a new trip to add it to your calendar.",
+    "noUpcomingOffline": "No upcoming offline trips",
+    "noUpcomingOfflineMessage": "Save trips for offline use to see them here"
   },
   "documents": {
     "title": "Documents",
@@ -352,7 +442,35 @@
     "quotaTooltip": "Your upload allowance for this trip",
     "quotaUsage": "{{used}} / {{total}} used",
     "quotaFull": "Storage limit reached — you have used your full upload quota for this trip. Delete some of your documents to free up space.",
-    "attachFailed": "Saved, but a document could not be added. Remove it from the list or try again."
+    "attachFailed": "Saved, but a document could not be added. Remove it from the list or try again.",
+    "noItemsFound": "No items found",
+    "linked": "Document linked",
+    "linkFailed": "Failed to link document",
+    "linkToItem": "Link to item",
+    "noneInCategory": "No documents in this category",
+    "preview": "Preview",
+    "linkDocument": "Link Document",
+    "category": "Category",
+    "selectItem": "Select Item",
+    "noItemsInCategory": "No items found for this category.",
+    "organizeHint": "Organize your files. Unlinked files will appear in the top section.",
+    "sectionGeneral": "Unlinked / General Documents",
+    "sectionActivity": "Activity Documents",
+    "sectionTransport": "Transportation Documents",
+    "sectionLodging": "Lodging Documents",
+    "pdfNativeHint": "PDFs open better in your device's native viewer.",
+    "openInBrowser": "Open in Browser",
+    "addMore": "Add more documents",
+    "existing": "Uploaded documents",
+    "new": "New documents to upload",
+    "noTripsMessage": "Create a trip first to start managing documents",
+    "notAvailableOffline": "Documents not available offline",
+    "selectTrip": "Select a trip",
+    "selectTripDescription": "Choose which trip to manage documents for",
+    "unsupportedFormat": "Unsupported file format. Allowed: PDF, DOC, DOCX, TXT, PNG, JPG, JPEG",
+    "unnamedItem": "Unnamed item",
+    "uploading": "Uploading...",
+    "confirmUpload": "Confirm upload"
   },
   "offline": {
     "saveOffline": "Save Offline",
@@ -373,7 +491,19 @@
     "removeWhileOffline": "You are offline — the saved copy is kept so you do not lose it.",
     "removeConfirm": "Remove this trip and its documents from this device? You can save it again while you are online.",
     "stillOffline": "Still no connection to the server",
-    "tryAgain": "Try again"
+    "tryAgain": "Try again",
+    "badge": "Offline",
+    "check_offline_data": "Check for Offline Data",
+    "login_message": "Check your internet connection and try again.",
+    "noOfflineTrips": "No offline trips",
+    "no_offline_data": "No offline data available",
+    "offlineMode": "Offline Mode",
+    "offline_title": "You're offline",
+    "removeTrip": "Remove Offline Trip",
+    "saveTripsMessage": "Save trips for offline use by visiting a trip and clicking \"Save Offline\"",
+    "savedOffline": "Saved offline",
+    "showingSaved": "Showing saved trips",
+    "viewingOffline": "Viewing offline trips"
   },
   "sharing": {
     "shareTrip": "Share Trip",
@@ -416,7 +546,14 @@
     "ownerChanged": "{{name}} now owns this trip",
     "leaveTrip": "Leave this trip",
     "leaveConfirm": "Leave this trip? You will lose access to it until someone shares it with you again.",
-    "leftTrip": "You left the trip"
+    "leftTrip": "You left the trip",
+    "brainstormHidden": "Brainstorming is now hidden from public link",
+    "brainstormVisible": "Brainstorming is now visible in public link",
+    "inviteMember": "Invite member",
+    "manageAccess": "Manage access",
+    "share": "Share",
+    "shareBrainstorm": "Share Brainstorming Page",
+    "shareBrainstormDesc": "Allow public users to view brainstorming ideas"
   },
   "dashboard": {
     "title": "Dashboard",
@@ -534,7 +671,22 @@
     "noPersonal": "No personal checklists yet",
     "groupProgress": "Group progress",
     "ownProgressShared": "{{checked}} / {{total}} checked by you",
-    "ownProgressPersonal": "{{checked}} / {{total}} checked"
+    "ownProgressPersonal": "{{checked}} / {{total}} checked",
+    "loadFailed": "Failed to load checklists",
+    "itemsLoadFailed": "Failed to load checklist items",
+    "nameRequired": "Please enter a checklist name",
+    "createFailed": "Failed to create checklist",
+    "updateFailed": "Failed to update checklist",
+    "deleteFailed": "Failed to delete checklist",
+    "itemRequired": "Please enter an item description",
+    "itemAddFailed": "Failed to add item",
+    "itemUpdateFailed": "Failed to update item",
+    "deleteItemConfirm": "Delete this item?",
+    "itemDeleteFailed": "Failed to delete item",
+    "statusFailed": "Failed to update status",
+    "addShort": "Add",
+    "itemChecked": "Item checked",
+    "itemUnchecked": "Item unchecked"
   },
   "budget": {
     "title": "Trip Budget",
@@ -634,7 +786,8 @@
     "formerMember": "Former member",
     "confirmDeleteExpense": "Delete this expense?",
     "unconverted_one": "{{count}} amount in another currency is not included: no exchange rate is available for it.",
-    "unconverted_other": "{{count}} amounts in another currency are not included: no exchange rate is available for them."
+    "unconverted_other": "{{count}} amounts in another currency are not included: no exchange rate is available for them.",
+    "add": "Add"
   },
   "errors": {
     "required": "{{field}} is required",
@@ -652,7 +805,16 @@
     "crashTitle": "Something went wrong",
     "crashMessage": "This screen ran into a problem. Your data is safe — reload the page, or go back to your trips.",
     "reload": "Reload",
-    "backToTrips": "Back to my trips"
+    "backToTrips": "Back to my trips",
+    "dateOutOfRange": "Date must be within trip dates",
+    "downloadFailed": "Download failed",
+    "fetchFailed": "Failed to fetch documents",
+    "invalidImage": "Please select an image file",
+    "invalidUrl": "Must be a valid http(s) link",
+    "tripNotFound": "Trip not found",
+    "updateFailed": "Failed to update settings",
+    "uploadFailed": "Failed to upload document",
+    "viewFailed": "Could not view document"
   },
   "realtime": {
     "live": "Live",
@@ -690,7 +852,45 @@
     "updated": "Item updated",
     "created": "Item created",
     "saveFailed": "Failed to save item",
-    "backToCanvas": "Back to canvas"
+    "backToCanvas": "Back to canvas",
+    "deleteGroup": "Delete group (items are kept)",
+    "showOnMap": "Show on map",
+    "clickToAdd": "Click anywhere to add an item",
+    "editItem": "Edit Item",
+    "idea": "Idea",
+    "image": "Image",
+    "itemType": "Type",
+    "legend": "Item types",
+    "location": "Location",
+    "locationFound": "Location found",
+    "locationNotFound": "Location not found - try a more specific address",
+    "locationPlaceholder": "e.g., Tokyo, Japan",
+    "noTripsMessage": "Create a trip first to start brainstorming ideas",
+    "notes": "Notes",
+    "priority": "Priority / Order",
+    "priorityHint": "0 = no priority, 1 = first, 2 = second, etc.",
+    "priorityMapHint": "This number will appear on the map marker",
+    "searchLocation": "Search location...",
+    "selectTrip": "Select a trip",
+    "selectTripDescription": "Choose which trip to brainstorm ideas for",
+    "start": "Start brainstorming",
+    "uploadImage": "Click to upload an image",
+    "url": "URL",
+    "viewBoard": "View Brainstorming Board",
+    "types": {
+      "place": "Place",
+      "note": "Note",
+      "image": "Image",
+      "link": "Link",
+      "idea": "Quick Idea"
+    },
+    "placeholders": {
+      "place": "Restaurant, monument, beach...",
+      "note": "Write your thoughts...",
+      "image": "Add a caption...",
+      "link": "Paste a URL...",
+      "idea": "Jot down a quick idea..."
+    }
   },
   "today": {
     "title": "Today",
@@ -727,7 +927,23 @@
     "checklists": "{{done}}/{{total}} checklist items done",
     "documents": "{{count}} documents kept",
     "footer": "Made together. See you on the next one.",
-    "ideasDone": "{{done}} of {{count}} ideas done"
+    "ideasDone": "{{done}} of {{count}} ideas done",
+    "transport": {
+      "flight_one": "{{count}} flight",
+      "flight_other": "{{count}} flights",
+      "train_one": "{{count}} train",
+      "train_other": "{{count}} trains",
+      "bus_one": "{{count}} bus",
+      "bus_other": "{{count}} buses",
+      "car_one": "{{count}} car ride",
+      "car_other": "{{count}} car rides",
+      "ship_one": "{{count}} ship",
+      "ship_other": "{{count}} ships",
+      "ferry_one": "{{count}} ferry",
+      "ferry_other": "{{count}} ferries",
+      "other_one": "{{count}} other",
+      "other_other": "{{count}} others"
+    }
   },
   "nearby": {
     "title": "What's nearby?",
@@ -755,7 +971,8 @@
     "topPicks": "Top picks",
     "closest": "Closest",
     "noneInRadius": "Nothing within {{km}} km.",
-    "beyond": "{{count}} more beyond {{km}} km — show all"
+    "beyond": "{{count}} more beyond {{km}} km — show all",
+    "radiusLabel": "Maximum distance"
   },
   "participants": {
     "whoGoing": "Who's going?",
@@ -798,7 +1015,25 @@
     "viewDocuments": "View documents ({{count}})"
   },
   "map": {
-    "loadFailed": "The map could not be loaded."
+    "loadFailed": "The map could not be loaded.",
+    "unavailable": "Map unavailable",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
+    "changeStyle": "Change map style",
+    "center": "Center on trip",
+    "legendTrip": "Trip",
+    "legendActivity": "Activity",
+    "legendStay": "Stay",
+    "legendTransport": "Transport",
+    "legendTripLocation": "Trip location",
+    "legendLodging": "Lodging",
+    "legendFrom": "Transport (From)",
+    "legendTo": "Transport (To)",
+    "loading": "Loading map...",
+    "notConfigured": "Maps are not set up on this server.",
+    "step": "Step {{number}}",
+    "from": "From",
+    "to": "To"
   },
   "verifyEmail": {
     "confirmedTitle": "Email address confirmed",
@@ -811,5 +1046,64 @@
     "banner": "Confirm your email address: open the link we sent to {{email}}. Until then, nobody can share a trip with you.",
     "resend": "Send the email again",
     "checkInbox": "We sent you an email to confirm your address"
+  },
+  "notFound": {
+    "title": "Page not found",
+    "message": "Sorry, we couldn't find the page you're looking for. It might have been moved or doesn't exist.",
+    "back": "Go Back",
+    "dashboard": "Go to Dashboard",
+    "trips": "View Trips"
+  },
+  "status": {
+    "booked": "Booked",
+    "confirmed": "Confirmed",
+    "pending": "Pending",
+    "upcoming": "Upcoming",
+    "active": "Active",
+    "completed": "Completed",
+    "cancelled": "Cancelled",
+    "notStarted": "Not started",
+    "draft": "Draft",
+    "owner": "Owner",
+    "editor": "Editor",
+    "viewer": "Viewer"
+  },
+  "apiKeys": {
+    "confirmRevoke": "Revoke this API key? Apps using it will stop working immediately.",
+    "copyFailed": "Could not copy to clipboard",
+    "create": "New key",
+    "createFailed": "Failed to create API key",
+    "createTitle": "Create API Key",
+    "created": "Created",
+    "empty": "You don't have any API keys yet. Create one to query your trips programmatically.",
+    "expired": "Expired",
+    "expires": "Expires",
+    "expiry": "Expires (optional)",
+    "expiryHelp": "Leave blank for a key that never expires.",
+    "lastUsed": "Last used",
+    "loadFailed": "Failed to load API keys",
+    "name": "Name",
+    "namePlaceholder": "e.g. Home dashboard widget",
+    "nameRequired": "Name is required",
+    "never": "never",
+    "revoke": "Revoke",
+    "revokeFailed": "Failed to revoke key",
+    "revoked": "API key revoked",
+    "savedTitle": "Save your new API key",
+    "savedWarning": "Copy this key now. For your security, it won't be shown again.",
+    "subtitle": "Read-only access tokens for widgets and integrations",
+    "title": "API Keys",
+    "usageHint": "Send it as",
+    "usageHint2": "on read-only requests."
+  },
+  "transport": {
+    "preTrip": "Pre-trip transportation",
+    "selectTransport": "Select transport"
+  },
+  "warnings": {
+    "arrivalAfterTrip": "Arrival is after trip ends",
+    "bothBeforeTrip": "Both departure and arrival are before trip starts",
+    "departureAfterTrip": "Departure is after trip ends",
+    "departureBeforeTrip": "Departure is before trip starts (arrival will be within trip)"
   }
 }

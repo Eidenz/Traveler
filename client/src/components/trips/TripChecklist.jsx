@@ -67,7 +67,7 @@ const TripChecklist = ({ tripId, canEdit, checklists: externalChecklists, onChan
       }
     } catch (error) {
       console.error('Error fetching checklists:', error);
-      toast.error('Failed to load checklists');
+      toast.error(t('checklists.loadFailed', "Failed to load checklists"));
     } finally {
       setLoading(false);
     }
@@ -83,7 +83,7 @@ const TripChecklist = ({ tripId, canEdit, checklists: externalChecklists, onChan
       ));
     } catch (error) {
       console.error('Error fetching items:', error);
-      toast.error('Failed to load checklist items');
+      toast.error(t('checklists.itemsLoadFailed', "Failed to load checklist items"));
     }
   };
 
@@ -102,7 +102,7 @@ const TripChecklist = ({ tripId, canEdit, checklists: externalChecklists, onChan
   const handleCreateChecklist = async (e) => {
     e.preventDefault();
     if (!newChecklistName.trim()) {
-      toast.error('Please enter a checklist name');
+      toast.error(t('checklists.nameRequired', "Please enter a checklist name"));
       return;
     }
 
@@ -113,16 +113,16 @@ const TripChecklist = ({ tripId, canEdit, checklists: externalChecklists, onChan
       setExpandedChecklistId(newChecklist.id);
       setNewChecklistName('');
       setShowNewChecklistForm(false);
-      toast.success('Checklist created');
+      toast.success(t('checklists.checklistCreated', "Checklist created"));
     } catch (error) {
       console.error('Error creating checklist:', error);
-      toast.error('Failed to create checklist');
+      toast.error(t('checklists.createFailed', "Failed to create checklist"));
     }
   };
 
   const handleUpdateChecklist = async (checklistId) => {
     if (!editingChecklistName.trim()) {
-      toast.error('Please enter a checklist name');
+      toast.error(t('checklists.nameRequired', "Please enter a checklist name"));
       return;
     }
 
@@ -135,15 +135,15 @@ const TripChecklist = ({ tripId, canEdit, checklists: externalChecklists, onChan
       ));
       setEditingChecklistId(null);
       setEditingChecklistName('');
-      toast.success('Checklist updated');
+      toast.success(t('checklists.checklistUpdated', "Checklist updated"));
     } catch (error) {
       console.error('Error updating checklist:', error);
-      toast.error('Failed to update checklist');
+      toast.error(t('checklists.updateFailed', "Failed to update checklist"));
     }
   };
 
   const handleDeleteChecklist = async (checklistId) => {
-    if (!confirm('Delete this checklist?')) return;
+    if (!confirm(t('checklists.deleteConfirm', "Delete this checklist?"))) return;
 
     try {
       await checklistAPI.deleteChecklist(checklistId, tripId);
@@ -151,17 +151,17 @@ const TripChecklist = ({ tripId, canEdit, checklists: externalChecklists, onChan
       if (expandedChecklistId === checklistId) {
         setExpandedChecklistId(null);
       }
-      toast.success('Checklist deleted');
+      toast.success(t('checklists.checklistDeleted', "Checklist deleted"));
     } catch (error) {
       console.error('Error deleting checklist:', error);
-      toast.error('Failed to delete checklist');
+      toast.error(t('checklists.deleteFailed', "Failed to delete checklist"));
     }
   };
 
   const handleCreateItem = async (e) => {
     e.preventDefault();
     if (!newItemForm.description.trim()) {
-      toast.error('Please enter an item description');
+      toast.error(t('checklists.itemRequired', "Please enter an item description"));
       return;
     }
 
@@ -193,16 +193,16 @@ const TripChecklist = ({ tripId, canEdit, checklists: externalChecklists, onChan
       ));
 
       setNewItemForm({ checklistId: null, description: '', note: '' });
-      toast.success('Item added');
+      toast.success(t('checklists.itemAdded', "Item added"));
     } catch (error) {
       console.error('Error creating item:', error);
-      toast.error('Failed to add item');
+      toast.error(t('checklists.itemAddFailed', "Failed to add item"));
     }
   };
 
   const handleUpdateItem = async (checklistId, itemId) => {
     if (!editingItemForm.description.trim()) {
-      toast.error('Please enter an item description');
+      toast.error(t('checklists.itemRequired', "Please enter an item description"));
       return;
     }
 
@@ -235,15 +235,15 @@ const TripChecklist = ({ tripId, canEdit, checklists: externalChecklists, onChan
 
       setEditingItemId(null);
       setEditingItemForm({ description: '', note: '' });
-      toast.success('Item updated');
+      toast.success(t('checklists.itemUpdated', "Item updated"));
     } catch (error) {
       console.error('Error updating item:', error);
-      toast.error('Failed to update item');
+      toast.error(t('checklists.itemUpdateFailed', "Failed to update item"));
     }
   };
 
   const handleDeleteItem = async (checklistId, itemId) => {
-    if (!confirm('Delete this item?')) return;
+    if (!confirm(t('checklists.deleteItemConfirm', "Delete this item?"))) return;
 
     try {
       await checklistAPI.deleteChecklistItem(itemId, tripId);
@@ -256,10 +256,10 @@ const TripChecklist = ({ tripId, canEdit, checklists: externalChecklists, onChan
           }
           : checklist
       ));
-      toast.success('Item deleted');
+      toast.success(t('checklists.itemDeleted', "Item deleted"));
     } catch (error) {
       console.error('Error deleting item:', error);
-      toast.error('Failed to delete item');
+      toast.error(t('checklists.itemDeleteFailed', "Failed to delete item"));
     }
   };
 
@@ -283,10 +283,12 @@ const TripChecklist = ({ tripId, canEdit, checklists: externalChecklists, onChan
           : checklist
       ));
 
-      toast.success(newStatus === 'checked' ? 'Item checked' : 'Item unchecked');
+      toast.success(newStatus === 'checked'
+        ? t('checklists.itemChecked', 'Item checked')
+        : t('checklists.itemUnchecked', 'Item unchecked'));
     } catch (error) {
       console.error('Error toggling status:', error);
-      toast.error('Failed to update status');
+      toast.error(t('checklists.statusFailed', "Failed to update status"));
     }
   };
 
@@ -377,7 +379,7 @@ const TripChecklist = ({ tripId, canEdit, checklists: externalChecklists, onChan
           className="w-full p-3 border-2 border-dashed border-gray-200 dark:border-gray-700 rounded-xl text-sm text-gray-400 hover:border-accent hover:text-accent hover:bg-accent/5 transition-all flex items-center justify-center gap-2"
         >
           <PlusCircle className="w-4 h-4" />
-          Add Checklist
+          {t('checklists.add', "Add Checklist")}
         </button>
       )}
 
@@ -386,13 +388,13 @@ const TripChecklist = ({ tripId, canEdit, checklists: externalChecklists, onChan
         <div className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl p-3">
           <form onSubmit={handleCreateChecklist} className="space-y-2">
             <Input
-              placeholder="Checklist name"
+              placeholder={t('checklists.name', "Checklist name")}
               value={newChecklistName}
               onChange={(e) => setNewChecklistName(e.target.value)}
               autoFocus
             />
             <div className="flex gap-2">
-              <Button type="submit" size="sm" className="flex-1">Create</Button>
+              <Button type="submit" size="sm" className="flex-1">{t('common.create', "Create")}</Button>
               <Button
                 type="button"
                 variant="secondary"
@@ -402,7 +404,7 @@ const TripChecklist = ({ tripId, canEdit, checklists: externalChecklists, onChan
                   setNewChecklistName('');
                 }}
               >
-                Cancel
+                {t('common.cancel', "Cancel")}
               </Button>
             </div>
           </form>
@@ -425,7 +427,7 @@ const TripChecklist = ({ tripId, canEdit, checklists: externalChecklists, onChan
           </p>
           {canModify && (
             <Button onClick={() => setShowNewChecklistForm(true)} className="mt-4" size="sm">
-              Add Checklist
+              {t('checklists.add', "Add Checklist")}
             </Button>
           )}
         </div>
@@ -453,7 +455,7 @@ const TripChecklist = ({ tripId, canEdit, checklists: externalChecklists, onChan
                       className="flex-1"
                       onClick={() => handleUpdateChecklist(checklist.id)}
                     >
-                      Save
+                      {t('common.save', "Save")}
                     </Button>
                     <Button
                       variant="secondary"
@@ -463,7 +465,7 @@ const TripChecklist = ({ tripId, canEdit, checklists: externalChecklists, onChan
                         setEditingChecklistName('');
                       }}
                     >
-                      Cancel
+                      {t('common.cancel', "Cancel")}
                     </Button>
                   </div>
                 </div>
@@ -547,7 +549,7 @@ const TripChecklist = ({ tripId, canEdit, checklists: externalChecklists, onChan
                     className="w-full px-3 py-2 text-left text-sm text-gray-500 hover:text-accent hover:bg-accent/5 transition-colors flex items-center gap-2"
                   >
                     <PlusCircle className="w-4 h-4" />
-                    Add item
+                    {t('checklists.addItem', "Add item")}
                   </button>
                 )}
 
@@ -556,25 +558,25 @@ const TripChecklist = ({ tripId, canEdit, checklists: externalChecklists, onChan
                   <div className="p-3 border-b border-gray-200 dark:border-gray-700">
                     <form onSubmit={handleCreateItem} className="space-y-2">
                       <Input
-                        placeholder="Item description"
+                        placeholder={t('checklists.itemName', "Item description")}
                         value={newItemForm.description}
                         onChange={(e) => setNewItemForm(prev => ({ ...prev, description: e.target.value }))}
                         autoFocus
                       />
                       <Input
-                        placeholder="Optional note"
+                        placeholder={t('checklists.notePlaceholder', "Optional note")}
                         value={newItemForm.note}
                         onChange={(e) => setNewItemForm(prev => ({ ...prev, note: e.target.value }))}
                       />
                       <div className="flex gap-2">
-                        <Button type="submit" size="sm" className="flex-1">Add</Button>
+                        <Button type="submit" size="sm" className="flex-1">{t('checklists.addShort', "Add")}</Button>
                         <Button
                           type="button"
                           variant="secondary"
                           size="sm"
                           onClick={() => setNewItemForm({ checklistId: null, description: '', note: '' })}
                         >
-                          Cancel
+                          {t('common.cancel', "Cancel")}
                         </Button>
                       </div>
                     </form>
@@ -594,12 +596,12 @@ const TripChecklist = ({ tripId, canEdit, checklists: externalChecklists, onChan
                               autoFocus
                             />
                             <Input
-                              placeholder="Optional note"
+                              placeholder={t('checklists.notePlaceholder', "Optional note")}
                               value={editingItemForm.note}
                               onChange={(e) => setEditingItemForm(prev => ({ ...prev, note: e.target.value }))}
                             />
                             <div className="flex gap-2">
-                              <Button type="submit" size="sm" className="flex-1">Save</Button>
+                              <Button type="submit" size="sm" className="flex-1">{t('common.save', "Save")}</Button>
                               <Button
                                 type="button"
                                 variant="secondary"
@@ -609,7 +611,7 @@ const TripChecklist = ({ tripId, canEdit, checklists: externalChecklists, onChan
                                   setEditingItemForm({ description: '', note: '' });
                                 }}
                               >
-                                Cancel
+                                {t('common.cancel', "Cancel")}
                               </Button>
                             </div>
                           </form>
@@ -669,7 +671,7 @@ const TripChecklist = ({ tripId, canEdit, checklists: externalChecklists, onChan
                   </div>
                 ) : (
                   <div className="p-4 text-center text-sm text-gray-500 dark:text-gray-400">
-                    No items yet
+                    {t('checklists.noItems', "No items yet")}
                   </div>
                 )}
               </div>

@@ -194,7 +194,7 @@ const CreateTrip = () => {
               <div className="relative h-56">
                 <img 
                   src={coverImagePreview} 
-                  alt="Cover preview" 
+                  alt={t('trips.coverPreview', "Cover preview")} 
                   className="w-full h-full object-cover"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-black/50 to-transparent" />

@@ -4,6 +4,7 @@
 // bottom-right corner is the resize handle. Presentational otherwise.
 
 import React from 'react';
+import i18n from '../../../i18n';
 import { GripHorizontal, Palette, Trash2 } from 'lucide-react';
 import { groupFill } from './boardColors';
 
@@ -40,7 +41,7 @@ const BoardGroupBox = ({ group, memberCount, canEdit, isDark, onOpenColor, onDel
             data-no-drag
             onClick={() => onOpenColor?.(group)}
             className="p-1 rounded hover:bg-black/10 dark:hover:bg-white/10"
-            title="Color"
+            title={i18n.t('brainstorm.groupColor', "Color")}
           >
             <Palette className="w-3 h-3 text-gray-500" />
           </button>
@@ -49,7 +50,7 @@ const BoardGroupBox = ({ group, memberCount, canEdit, isDark, onOpenColor, onDel
             data-no-drag
             onClick={() => onDelete?.(group)}
             className="p-1 rounded hover:bg-red-500/20"
-            title="Delete group (items are kept)"
+            title={i18n.t('brainstorm.deleteGroup', "Delete group (items are kept)")}
           >
             <Trash2 className="w-3 h-3 text-red-400" />
           </button>

@@ -1,7 +1,9 @@
 // client/src/components/ui/ToggleSwitch.jsx
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 
 const ToggleSwitch = ({ checked, onChange, disabled = false }) => {
+  const { t } = useTranslation();
   const handleToggle = () => {
     if (!disabled && onChange) {
       onChange(!checked);
@@ -21,7 +23,7 @@ const ToggleSwitch = ({ checked, onChange, disabled = false }) => {
         ${disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}
       `}
     >
-      <span className="sr-only">Toggle</span>
+      <span className="sr-only">{t('common.toggle', "Toggle")}</span>
       <span
         aria-hidden="true"
         className={`

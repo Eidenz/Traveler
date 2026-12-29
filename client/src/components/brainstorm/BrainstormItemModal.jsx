@@ -285,7 +285,7 @@ const BrainstormItemModal = ({
                                                 }`}
                                         >
                                             <Icon className="w-4 h-4" />
-                                            <span className="text-sm font-medium">{config.label}</span>
+                                            <span className="text-sm font-medium">{t(`brainstorm.types.${key}`, config.label)}</span>
                                         </button>
                                     );
                                 })}
@@ -303,7 +303,7 @@ const BrainstormItemModal = ({
                                 <div className="relative rounded-xl overflow-hidden">
                                     <img
                                         src={imagePreview}
-                                        alt="Preview"
+                                        alt={t('documents.preview', "Preview")}
                                         className="w-full h-48 object-cover"
                                     />
                                     <button
@@ -374,7 +374,7 @@ const BrainstormItemModal = ({
                                 type="text"
                                 value={title}
                                 onChange={(e) => setTitle(e.target.value)}
-                                placeholder={typeConfig.placeholder}
+                                placeholder={t(`brainstorm.placeholders.${type}`, typeConfig.placeholder)}
                                 className="form-input"
                             />
                         </div>
@@ -392,7 +392,7 @@ const BrainstormItemModal = ({
                             <textarea
                                 value={content}
                                 onChange={(e) => setContent(e.target.value)}
-                                placeholder={typeConfig.placeholder}
+                                placeholder={t(`brainstorm.placeholders.${type}`, typeConfig.placeholder)}
                                 rows={type === 'idea' ? 3 : 4}
                                 className="form-input resize-none"
                             />

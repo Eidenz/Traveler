@@ -108,7 +108,7 @@ const PDFViewerModal = ({
             {documentName}
           </h3>
           <p className="text-gray-500 dark:text-gray-400 mb-4">
-            PDFs open better in your device's native viewer.
+            {t('documents.pdfNativeHint', "PDFs open better in your device's native viewer.")}
           </p>
           <div className="flex space-x-3">
             <Button
@@ -116,14 +116,14 @@ const PDFViewerModal = ({
               onClick={openInNewTab}
               icon={<ExternalLink className="h-5 w-5" />}
             >
-              Open in Browser
+              {t('documents.openInBrowser', "Open in Browser")}
             </Button>
             <Button
               variant="secondary"
               onClick={onDownload}
               icon={<Download className="h-5 w-5" />}
             >
-              Download
+              {t('documents.download', "Download")}
             </Button>
           </div>
         </div>
@@ -174,7 +174,7 @@ const PDFViewerModal = ({
               <button
                 onClick={handleZoomOut}
                 className="p-1 rounded hover:bg-gray-200 dark:hover:bg-gray-700"
-                aria-label="Zoom out"
+                aria-label={t('map.zoomOut', "Zoom out")}
               >
                 <ZoomOut className="h-5 w-5 text-gray-600 dark:text-gray-400" />
               </button>
@@ -182,7 +182,7 @@ const PDFViewerModal = ({
               <button
                 onClick={handleZoomIn}
                 className="p-1 rounded hover:bg-gray-200 dark:hover:bg-gray-700"
-                aria-label="Zoom in"
+                aria-label={t('map.zoomIn', "Zoom in")}
               >
                 <ZoomIn className="h-5 w-5 text-gray-600 dark:text-gray-400" />
               </button>

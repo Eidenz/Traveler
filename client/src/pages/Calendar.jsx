@@ -260,7 +260,8 @@ const Calendar = () => {
     return (
       <div className="grid grid-cols-7 gap-px">
         {/* Day headers */}
-        {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(day => (
+        {/* Sunday-first, named in the app language */}
+        {[0, 1, 2, 3, 4, 5, 6].map(index => formatDate(dayjs().day(index), 'ddd')).map(day => (
           <div key={day} className="p-2 text-center font-medium text-gray-500 dark:text-gray-400 bg-gray-50 dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700">
             {day}
           </div>
@@ -344,7 +345,7 @@ const Calendar = () => {
             </h1>
             <p className="text-gray-500 dark:text-gray-400">
               {isOfflineMode
-                ? 'Viewing your saved offline trips'
+                ? t('offline.viewingOffline', 'Viewing offline trips')
                 : t('calendar.tagline')}
             </p>
           </div>
@@ -416,7 +417,7 @@ const Calendar = () => {
                 <div className="flex items-center">
                   <div className="flex items-center px-2 py-0.5 rounded-full bg-yellow-100 dark:bg-yellow-900/30">
                     <WifiOff className="h-3 w-3 text-yellow-600 dark:text-yellow-400 mr-1" />
-                    <span className="text-xs text-yellow-600 dark:text-yellow-400">Offline</span>
+                    <span className="text-xs text-yellow-600 dark:text-yellow-400">{t('offline.badge', "Offline")}</span>
                   </div>
                 </div>
               )}
@@ -449,12 +450,12 @@ const Calendar = () => {
                 <CalendarIcon className="h-16 w-16 text-gray-400 mb-4" />
                 <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-2">
                   {isOfflineMode
-                    ? 'No offline trips available'
+                    ? t('offline.noOfflineTrips', 'No offline trips')
                     : t('calendar.noUpcomingTrips')}
                 </h3>
                 <p className="text-gray-500 dark:text-gray-400 text-center mb-6 max-w-md">
                   {isOfflineMode
-                    ? 'Save trips for offline use by visiting a trip and clicking "Save Offline"'
+                    ? t('offline.saveTripsMessage', 'Save trips for offline use by visiting a trip and clicking "Save Offline"')
                     : t('calendar.noUpcomingMessage')}
                 </p>
                 {!isOfflineMode && (
@@ -534,12 +535,14 @@ const Calendar = () => {
                 <div className="col-span-full text-center p-6 bg-white dark:bg-gray-800 rounded-lg">
                   <CalendarIcon className="h-12 w-12 text-gray-400 mx-auto mb-4" />
                   <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-2">
-                    {isOfflineMode ? 'No upcoming offline trips' : 'No upcoming trips'}
+                    {isOfflineMode
+                      ? t('calendar.noUpcomingOffline', 'No upcoming offline trips')
+                      : t('calendar.noUpcomingTrips', 'No upcoming trips')}
                   </h3>
                   <p className="text-gray-500 dark:text-gray-400 mb-6">
                     {isOfflineMode
-                      ? 'Save trips for offline use to see them here'
-                      : 'You don\'t have any upcoming trips. Create a new trip to add it to your calendar.'}
+                      ? t('calendar.noUpcomingOfflineMessage', 'Save trips for offline use to see them here')
+                      : t('calendar.noUpcomingMessage', "You don't have any upcoming trips. Create a new trip to add it to your calendar.")}
                   </p>
                   {!isOfflineMode && (
                     <Button

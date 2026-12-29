@@ -1,10 +1,12 @@
 // client/src/pages/NotFound.jsx
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { Home, ArrowLeft, Compass } from 'lucide-react';
 import Button from '../components/ui/Button';
 
 const NotFound = () => {
+  const { t } = useTranslation();
   return (
     <div className="min-h-screen flex flex-col items-center justify-center bg-gray-50 dark:bg-gray-900 px-4">
       <div className="text-center max-w-lg">
@@ -12,10 +14,10 @@ const NotFound = () => {
         
         <div className="mb-8 mt-4">
           <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">
-            Page not found
+            {t('notFound.title', "Page not found")}
           </h2>
           <p className="text-gray-600 dark:text-gray-400">
-            Sorry, we couldn't find the page you're looking for. It might have been moved or doesn't exist.
+            {t('notFound.message', "Sorry, we couldn't find the page you're looking for. It might have been moved or doesn't exist.")}
           </p>
         </div>
         
@@ -25,7 +27,7 @@ const NotFound = () => {
             onClick={() => window.history.back()}
             icon={<ArrowLeft className="h-5 w-5" />}
           >
-            Go Back
+            {t('notFound.back', "Go Back")}
           </Button>
           
           <Link to="/dashboard">
@@ -33,7 +35,7 @@ const NotFound = () => {
               variant="secondary"
               icon={<Home className="h-5 w-5" />}
             >
-              Go to Dashboard
+              {t('notFound.dashboard', "Go to Dashboard")}
             </Button>
           </Link>
           
@@ -42,7 +44,7 @@ const NotFound = () => {
               variant="outline"
               icon={<Compass className="h-5 w-5" />}
             >
-              View Trips
+              {t('notFound.trips', "View Trips")}
             </Button>
           </Link>
         </div>

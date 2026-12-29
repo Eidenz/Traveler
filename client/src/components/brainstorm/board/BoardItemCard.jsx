@@ -4,6 +4,7 @@
 // coordinates inside the transformed layer.
 
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 import { MapPin, Link2, Lightbulb, StickyNote, Star, CheckCircle2 } from 'lucide-react';
 import { getImageUrl } from '../../../utils/imageUtils';
 
@@ -23,6 +24,7 @@ const linkHost = (url) => {
 };
 
 const BoardItemCard = ({ item, selected, highlighted, dimmed, lifted, onLocate }) => {
+  const { t } = useTranslation();
   const Icon = TYPE_ICONS[item.type] || StickyNote;
   const accent = item.color || null;
 
@@ -85,7 +87,7 @@ const BoardItemCard = ({ item, selected, highlighted, dimmed, lifted, onLocate }
               type="button"
               data-no-drag
               onClick={() => onLocate(item)}
-              title="Show on map"
+              title={t('brainstorm.showOnMap', "Show on map")}
               className="mt-1 max-w-full text-[10px] text-gray-400 dark:text-gray-500 hover:text-accent flex items-center gap-1"
             >
               <MapPin className="w-2.5 h-2.5 flex-shrink-0" />

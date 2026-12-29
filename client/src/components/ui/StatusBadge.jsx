@@ -1,76 +1,78 @@
 // client/src/components/ui/StatusBadge.jsx
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 
 const StatusBadge = ({ status, size = 'sm', showDot = true, className = '' }) => {
+  const { t } = useTranslation();
   const statusConfig = {
     booked: {
-      label: 'Booked',
+      label: t('status.booked', 'Booked'),
       bgClass: 'bg-emerald-100 dark:bg-emerald-900/30',
       textClass: 'text-emerald-700 dark:text-emerald-400',
       dotClass: 'bg-emerald-500',
     },
     confirmed: {
-      label: 'Confirmed',
+      label: t('status.confirmed', 'Confirmed'),
       bgClass: 'bg-emerald-100 dark:bg-emerald-900/30',
       textClass: 'text-emerald-700 dark:text-emerald-400',
       dotClass: 'bg-emerald-500',
     },
     pending: {
-      label: 'Pending',
+      label: t('status.pending', 'Pending'),
       bgClass: 'bg-amber-100 dark:bg-amber-900/30',
       textClass: 'text-amber-700 dark:text-amber-400',
       dotClass: 'bg-amber-500',
     },
     upcoming: {
-      label: 'Upcoming',
+      label: t('status.upcoming', 'Upcoming'),
       bgClass: 'bg-blue-100 dark:bg-blue-900/30',
       textClass: 'text-blue-700 dark:text-blue-400',
       dotClass: 'bg-blue-500',
     },
     active: {
-      label: 'Active',
+      label: t('status.active', 'Active'),
       bgClass: 'bg-green-100 dark:bg-green-900/30',
       textClass: 'text-green-700 dark:text-green-400',
       dotClass: 'bg-green-500 animate-pulse',
     },
     completed: {
-      label: 'Completed',
+      label: t('status.completed', 'Completed'),
       bgClass: 'bg-gray-100 dark:bg-gray-700',
       textClass: 'text-gray-600 dark:text-gray-400',
       dotClass: 'bg-gray-400',
     },
     cancelled: {
-      label: 'Cancelled',
+      label: t('status.cancelled', 'Cancelled'),
       bgClass: 'bg-red-100 dark:bg-red-900/30',
       textClass: 'text-red-700 dark:text-red-400',
       dotClass: 'bg-red-500',
     },
     'not-started': {
-      label: 'Not started',
+      label: t('status.notStarted', 'Not started'),
       bgClass: 'bg-gray-100 dark:bg-gray-700',
       textClass: 'text-gray-500 dark:text-gray-400',
       dotClass: 'bg-gray-400',
     },
     draft: {
-      label: 'Draft',
+      label: t('status.draft', 'Draft'),
       bgClass: 'bg-gray-100 dark:bg-gray-700',
       textClass: 'text-gray-500 dark:text-gray-400',
       dotClass: 'bg-gray-400',
     },
     owner: {
-      label: 'Owner',
+      label: t('status.owner', 'Owner'),
       bgClass: 'bg-accent-soft',
       textClass: 'text-accent',
       dotClass: 'bg-accent',
     },
     editor: {
-      label: 'Editor',
+      label: t('status.editor', 'Editor'),
       bgClass: 'bg-blue-100 dark:bg-blue-900/30',
       textClass: 'text-blue-700 dark:text-blue-400',
       dotClass: 'bg-blue-500',
     },
     viewer: {
-      label: 'Viewer',
+      label: t('status.viewer', 'Viewer'),
       bgClass: 'bg-gray-100 dark:bg-gray-700',
       textClass: 'text-gray-600 dark:text-gray-400',
       dotClass: 'bg-gray-400',

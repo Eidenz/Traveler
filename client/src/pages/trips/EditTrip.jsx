@@ -405,7 +405,7 @@ const EditTrip = () => {
                   <div className="relative mt-2 rounded-lg overflow-hidden">
                     <img 
                       src={coverImagePreview || existingCoverImage} 
-                      alt="Cover preview" 
+                      alt={t('trips.coverPreview', "Cover preview")} 
                       className="w-full h-48 object-cover"
                     />
                     <button
@@ -438,7 +438,7 @@ const EditTrip = () => {
                         <p className="pl-1">{t('trips.dragDrop')}</p>
                       </div>
                       <p className="text-xs text-gray-500 dark:text-gray-400">
-                        PNG, JPG, GIF up to 10MB
+                        {t('common.imageTypes', "PNG, JPG, GIF up to 10MB")}
                       </p>
                     </div>
                   </div>

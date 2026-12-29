@@ -8,7 +8,8 @@ import PDFViewerModal from '../../components/trips/PDFViewerModal';
 import Button from '../../components/ui/Button';
 
 // Simple Searchable Select Component
-const SearchableSelect = ({ options, value, onChange, placeholder = "Select..." }) => {
+const SearchableSelect = ({ options, value, onChange, placeholder }) => {
+  const { t } = useTranslation();
     const [isOpen, setIsOpen] = useState(false);
     const [searchTerm, setSearchTerm] = useState('');
     const wrapperRef = useRef(null);
@@ -47,12 +48,12 @@ const SearchableSelect = ({ options, value, onChange, placeholder = "Select..." 
                 <div className="flex-1 truncate">
                     {selectedItem ? (
                         <span>
-                            {selectedItem.name || selectedItem.type || 'Unnamed Item'}
+                            {selectedItem.name || selectedItem.type || t('documents.unnamedItem', 'Unnamed item')}
                             {selectedItem.date && <span className="opacity-50 ml-1">({new Date(selectedItem.date).toLocaleDateString()})</span>}
                             {selectedItem.departure_date && <span className="opacity-50 ml-1">({new Date(selectedItem.departure_date).toLocaleDateString()})</span>}
                         </span>
                     ) : (
-                        <span className="text-gray-400">{placeholder}</span>
+                        <span className="text-gray-400">{placeholder || t('common.select', 'Select...')}</span>
                     )}
                 </div>
                 <ChevronDown className="w-4 h-4 text-gray-500" />
@@ -67,7 +68,7 @@ const SearchableSelect = ({ options, value, onChange, placeholder = "Select..." 
                                 type="text"
                                 value={searchTerm}
                                 onChange={(e) => setSearchTerm(e.target.value)}
-                                placeholder="Search..."
+                                placeholder={t('common.search', "Search...")}
                                 autoFocus
                                 className="w-full pl-9 pr-3 py-2 text-sm bg-gray-50 dark:bg-gray-800 border-none rounded-md focus:ring-1 focus:ring-accent text-gray-900 dark:text-white"
                                 onClick={(e) => e.stopPropagation()}
@@ -91,7 +92,7 @@ const SearchableSelect = ({ options, value, onChange, placeholder = "Select..." 
                             ))
                         ) : (
                             <div className="p-3 text-center text-sm text-gray-500 dark:text-gray-400">
-                                No items found
+                                {t('documents.noItemsFound', "No items found")}
                             </div>
                         )}
                     </div>
@@ -325,12 +326,12 @@ const DocumentsList = ({ tripId, trip }) => {
                 reference_id: linkItemId,
                 trip_id: tripId
             });
-            toast.success('Document linked successfully');
+            toast.success(t('documents.linked', "Document linked successfully"));
             setLinkingDoc(null);
             fetchDocuments();
         } catch (error) {
             console.error('Link error:', error);
-            toast.error('Failed to link document');
+            toast.error(t('documents.linkFailed', "Failed to link document"));
         }
     };
 
@@ -380,11 +381,11 @@ const DocumentsList = ({ tripId, trip }) => {
                         ) : (
                             <>
                                 {(doc.file_type.includes('pdf') || doc.file_type.includes('image')) && (
-                                    <button onClick={() => handleView(doc)} className="p-1.5 hover:bg-gray-100 dark:hover:bg-gray-700 rounded text-gray-500" title="View">
+                                    <button onClick={() => handleView(doc)} className="p-1.5 hover:bg-gray-100 dark:hover:bg-gray-700 rounded text-gray-500" title={t('documents.view', "View")}>
                                         <Eye className="w-4 h-4" />
                                     </button>
                                 )}
-                                <button onClick={() => handleDownload(doc.id, doc.file_name)} className="p-1.5 hover:bg-gray-100 dark:hover:bg-gray-700 rounded text-gray-500" title="Download">
+                                <button onClick={() => handleDownload(doc.id, doc.file_name)} className="p-1.5 hover:bg-gray-100 dark:hover:bg-gray-700 rounded text-gray-500" title={t('documents.download', "Download")}>
                                     <Download className="w-4 h-4" />
                                 </button>
                             </>
@@ -392,7 +393,7 @@ const DocumentsList = ({ tripId, trip }) => {
 
                         {/* Only allow linking if it is unlinked OR allows moving. Currently focusing on unlinked. */}
                         {isUnlinked && (canEditShared || !!doc.is_personal) && (
-                            <button onClick={() => openLinkModal(doc)} className="p-1.5 hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded text-blue-500" title="Link to item">
+                            <button onClick={() => openLinkModal(doc)} className="p-1.5 hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded text-blue-500" title={t('documents.linkToItem', "Link to item")}>
                                 <LinkIcon className="w-4 h-4" />
                             </button>
                         )}
@@ -400,7 +401,7 @@ const DocumentsList = ({ tripId, trip }) => {
                         {/* Shared documents: editors. Personal ones are only ever
                             listed for their owner. */}
                         {(canEditShared || !!doc.is_personal) && (
-                            <button onClick={() => handleDelete(doc.id)} className="p-1.5 hover:bg-red-50 dark:hover:bg-red-900/20 rounded text-red-500" title="Delete">
+                            <button onClick={() => handleDelete(doc.id)} className="p-1.5 hover:bg-red-50 dark:hover:bg-red-900/20 rounded text-red-500" title={t('common.delete', "Delete")}>
                                 <Trash2 className="w-4 h-4" />
                             </button>
                         )}
@@ -431,7 +432,7 @@ const DocumentsList = ({ tripId, trip }) => {
                     {docs.map(doc => <DocumentCard key={doc.id} doc={doc} isUnlinked={isUnlinked} />)}
                 </div>
             ) : (
-                <p className="text-gray-500 text-sm italic ml-11">No documents in this category</p>
+                <p className="text-gray-500 text-sm italic ml-11">{t('documents.noneInCategory', "No documents in this category")}</p>
             )}
         </div>
         );
@@ -445,7 +446,7 @@ const DocumentsList = ({ tripId, trip }) => {
                     <button className="absolute top-4 right-4 text-white hover:text-gray-300">
                         <X className="w-8 h-8" />
                     </button>
-                    <img src={previewUrl} alt="Preview" className="max-w-full max-h-full rounded-lg" onClick={e => e.stopPropagation()} />
+                    <img src={previewUrl} alt={t('documents.preview', "Preview")} className="max-w-full max-h-full rounded-lg" onClick={e => e.stopPropagation()} />
                 </div>
             )}
 
@@ -454,7 +455,7 @@ const DocumentsList = ({ tripId, trip }) => {
                 <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4 animate-fade-in" onClick={() => setLinkingDoc(null)}>
                     <div className="bg-white dark:bg-gray-800 rounded-2xl w-full max-w-md p-6 shadow-xl" onClick={e => e.stopPropagation()}>
                         <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
-                            Link Document
+                            {t('documents.linkDocument', "Link Document")}
                         </h3>
                         <p className="text-sm text-gray-500 dark:text-gray-400 mb-4">
                             Select where you want to attach <strong>{linkingDoc.file_name}</strong>.
@@ -463,7 +464,7 @@ const DocumentsList = ({ tripId, trip }) => {
                         <div className="space-y-4">
                             <div>
                                 <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                                    Category
+                                    {t('documents.category', "Category")}
                                 </label>
                                 <div className="grid grid-cols-3 gap-2">
                                     {['activity', 'transportation', 'lodging'].map(cat => (
@@ -475,7 +476,11 @@ const DocumentsList = ({ tripId, trip }) => {
                                                 : 'bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-300 border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600'
                                                 }`}
                                         >
-                                            {cat}
+                                            {cat === 'activity'
+                                                ? t('wizard.kindActivity', 'Activity')
+                                                : cat === 'lodging'
+                                                    ? t('wizard.kindLodging', 'Lodging')
+                                                    : t('wizard.kindTransport', 'Transport')}
                                         </button>
                                     ))}
                                 </div>
@@ -483,23 +488,23 @@ const DocumentsList = ({ tripId, trip }) => {
 
                             <div>
                                 <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                                    Select Item
+                                    {t('documents.selectItem', "Select Item")}
                                 </label>
                                 <SearchableSelect
                                     options={getLinkOptions()}
                                     value={linkItemId}
                                     onChange={setLinkItemId}
-                                    placeholder={`Select ${linkCategory}...`}
+                                    placeholder={t('documents.selectItem', 'Select Item')}
                                 />
                                 {getLinkOptions().length === 0 && (
-                                    <p className="text-xs text-amber-500 mt-1">No items found for this category.</p>
+                                    <p className="text-xs text-amber-500 mt-1">{t('documents.noItemsInCategory', "No items found for this category.")}</p>
                                 )}
                             </div>
                         </div>
 
                         <div className="flex justify-end gap-3 mt-6">
-                            <Button variant="outline" onClick={() => setLinkingDoc(null)}>Cancel</Button>
-                            <Button onClick={handleLinkDocument} disabled={!linkItemId}>Save</Button>
+                            <Button variant="outline" onClick={() => setLinkingDoc(null)}>{t('common.cancel', "Cancel")}</Button>
+                            <Button onClick={handleLinkDocument} disabled={!linkItemId}>{t('common.save', "Save")}</Button>
                         </div>
                     </div>
                 </div>
@@ -512,7 +517,7 @@ const DocumentsList = ({ tripId, trip }) => {
                             {trip.name} Documents
                         </h1>
                         <p className="text-gray-500 dark:text-gray-400 text-sm mt-1">
-                            Organize your files. Unlinked files will appear in the top section.
+                            {t('documents.organizeHint', "Organize your files. Unlinked files will appear in the top section.")}
                         </p>
                         {quota && (() => {
                             const pct = quota.quota_bytes > 0
@@ -634,21 +639,21 @@ const DocumentsList = ({ tripId, trip }) => {
                                         }`}
                                 >
                                     {isPersonal ? <Lock className="w-3.5 h-3.5" /> : <Users className="w-3.5 h-3.5" />}
-                                    {isPersonal ? 'Personal' : 'Shared'}
+                                    {isPersonal ? t('budget.personal', 'Personal') : t('budget.shared', 'Shared')}
                                 </button>
                                 <div className="h-4 w-px bg-gray-300 dark:bg-gray-600" />
                                 <button
                                     onClick={() => setUploadFile(null)}
                                     className="text-gray-500 hover:text-gray-700 dark:hover:text-gray-300 px-2"
                                 >
-                                    Cancel
+                                    {t('common.cancel', "Cancel")}
                                 </button>
                                 <button
                                     onClick={handleUpload}
                                     disabled={uploading}
                                     className="px-4 py-1.5 bg-accent text-white rounded-lg hover:bg-accent-hover text-sm font-medium disabled:opacity-50"
                                 >
-                                    {uploading ? 'Uploading...' : 'Confirm Upload'}
+                                    {uploading ? t('documents.uploading', 'Uploading...') : t('documents.confirmUpload', 'Confirm upload')}
                                 </button>
                             </div>
                         </div>
@@ -664,7 +669,7 @@ const DocumentsList = ({ tripId, trip }) => {
                 ) : (
                     <div className="max-w-7xl mx-auto space-y-8">
                         <Section
-                            title="Unlinked / General Documents"
+                            title={t('documents.sectionGeneral', "Unlinked / General Documents")}
                             description="Files not attached to any specific activity. You can link them using the link icon."
                             icon={AlertCircle}
                             docs={groupedDocs.trip}
@@ -674,17 +679,17 @@ const DocumentsList = ({ tripId, trip }) => {
                         <div className="border-t border-gray-200 dark:border-gray-700 my-8" />
 
                         <Section
-                            title="Activity Documents"
+                            title={t('documents.sectionActivity', "Activity Documents")}
                             icon={FileText}
                             docs={groupedDocs.activity}
                         />
                         <Section
-                            title="Transportation Documents"
+                            title={t('documents.sectionTransport', "Transportation Documents")}
                             icon={Map}
                             docs={groupedDocs.transportation}
                         />
                         <Section
-                            title="Lodging Documents"
+                            title={t('documents.sectionLodging', "Lodging Documents")}
                             icon={Home}
                             docs={groupedDocs.lodging}
                         />

@@ -42,7 +42,24 @@
     "saveChanges": "Enregistrer les modifications",
     "next": "Suivant",
     "notes": "Notes",
-    "notesPlaceholder": "Informations supplémentaires..."
+    "notesPlaceholder": "Informations supplémentaires...",
+    "scrollLeft": "Défiler à gauche",
+    "scrollRight": "Défiler à droite",
+    "toggle": "Activer/désactiver",
+    "day": "jour",
+    "days": "jours",
+    "add": "Ajouter",
+    "all": "Tous",
+    "copied": "Copié",
+    "darkMode": "Mode sombre",
+    "download": "Télécharger",
+    "lightMode": "Mode clair",
+    "saving": "Enregistrement…",
+    "searchTrips": "Rechercher des voyages…",
+    "trip": "voyage",
+    "trips": "voyages",
+    "undo": "Annuler",
+    "select": "Sélectionner…"
   },
   "wizard": {
     "basics": "Essentiels",
@@ -87,7 +104,13 @@
     "myTrips": "Mes voyages",
     "calendar": "Calendrier",
     "createTrip": "Nouveau voyage",
-    "today": "Aujourd'hui"
+    "today": "Aujourd'hui",
+    "brainstorm": "Idées",
+    "budget": "Budget",
+    "documents": "Documents",
+    "more": "Plus",
+    "profile": "Profil",
+    "trips": "Voyages"
   },
   "auth": {
     "login": "Se connecter",
@@ -148,13 +171,37 @@
     "homeCurrencyHelp": "Les budgets partagés sont convertis dans cette devise pour vous (code ISO)",
     "logoutOfflineConfirm": "Vous êtes hors ligne. La déconnexion supprime les voyages et documents enregistrés sur cet appareil, et vous ne pourrez pas les récupérer avant d'être de nouveau en ligne. Se déconnecter quand même ?",
     "registrationClosed": "Les inscriptions sont fermées sur ce serveur. Demandez un compte à la personne qui le gère.",
-    "sessionExpired": "Votre session a expiré. Veuillez vous reconnecter."
+    "sessionExpired": "Votre session a expiré. Veuillez vous reconnecter.",
+    "allRights": "Tous droits réservés.",
+    "benefit1": "Gratuit pour toujours pour un usage personnel",
+    "benefit2": "Collaborez avec autant de voyageurs que vous voulez",
+    "benefit3": "Accédez à vos voyages hors ligne",
+    "benefit4": "De belles vues chronologie et carte",
+    "createAccount": "Créez votre compte",
+    "fair": "Passable",
+    "feature1": "Organisez vols, hôtels et activités",
+    "feature2": "Partagez vos voyages avec vos compagnons de route",
+    "good": "Bon",
+    "registerSubtitle": "Créez un compte et commencez à préparer des voyages inoubliables.",
+    "startJourney": "Commencez votre voyage",
+    "strong": "Fort",
+    "veryStrong": "Très fort",
+    "weak": "Faible",
+    "welcomeSubtitle": "Préparez vos voyages, suivez vos dépenses et gardez tous les détails au même endroit.",
+    "welcomeTitle": "Votre prochaine aventure vous attend"
   },
   "forgotPassword": {
     "title": "Mot de Passe Oublié",
     "description": "Entrez votre adresse e-mail et nous vous enverrons un lien pour réinitialiser votre mot de passe.",
     "sendLink": "Envoyer le Lien de Réinitialisation",
-    "requestSuccess": "Si un compte existe pour cet e-mail, un lien de réinitialisation de mot de passe a été envoyé."
+    "requestSuccess": "Si un compte existe pour cet e-mail, un lien de réinitialisation de mot de passe a été envoyé.",
+    "backToLogin": "Retour à la connexion",
+    "checkEmail": "Vérifiez vos e-mails",
+    "checkSpam": "Rien reçu ? Vérifiez votre dossier de courrier indésirable.",
+    "heroSubtitle": "Cela arrive aux meilleurs. Nous allons vous aider à reprendre la préparation de vos aventures.",
+    "heroTitle": "Pas d'inquiétude",
+    "sentTo": "Nous avons envoyé un lien de réinitialisation à",
+    "tryAnother": "Essayer une autre adresse"
   },
   "resetPassword": {
     "title": "Réinitialiser Votre Mot de Passe",
@@ -225,7 +272,27 @@
     "yourTripEnds": "Fin de votre voyage — le groupe continue jusqu’au {{date}}",
     "accessRevoked": "Vous n'avez plus accès à ce voyage",
     "outsideDatesConfirm_one": "{{count}} élément prévu se trouve hors de ces dates. Il est conservé, mais n'apparaîtra que dans une liste « Hors des dates du voyage » tant que vous ne l'aurez pas déplacé ou rétabli les dates. Enregistrer quand même ?",
-    "outsideDatesConfirm_other": "{{count}} éléments prévus se trouvent hors de ces dates. Ils sont conservés, mais n'apparaîtront que dans une liste « Hors des dates du voyage » tant que vous ne les aurez pas déplacés ou rétabli les dates. Enregistrer quand même ?"
+    "outsideDatesConfirm_other": "{{count}} éléments prévus se trouvent hors de ces dates. Ils sont conservés, mais n'apparaîtront que dans une liste « Hors des dates du voyage » tant que vous ne les aurez pas déplacés ou rétabli les dates. Enregistrer quand même ?",
+    "coverPreview": "Aperçu de la couverture",
+    "active": "En cours",
+    "activeTrips": "Voyages en cours",
+    "create": "Nouveau voyage",
+    "createFirstMessage": "Commencez à préparer votre prochaine aventure",
+    "createSubtitle": "Commencez à préparer votre prochaine aventure",
+    "dates": "Dates",
+    "descriptionPlaceholder": "Une courte description de votre voyage…",
+    "dropCover": "Déposez votre image de couverture ici",
+    "expandMap": "Agrandir la carte",
+    "hideMap": "Masquer la carte",
+    "locationPlaceholder": "Tokyo, Japon",
+    "noResults": "Aucun voyage trouvé",
+    "orClickUpload": "ou cliquez pour parcourir",
+    "pastTrips": "Voyages passés",
+    "tripDetails": "Détails du voyage",
+    "tripNamePlaceholder": "Un été à Tokyo",
+    "tryDifferentSearch": "Essayez un autre terme de recherche",
+    "untitled": "Voyage sans titre",
+    "upcomingTrips": "Voyages à venir"
   },
   "transportation": {
     "title": "Transport",
@@ -261,7 +328,18 @@
     "deleteSuccess": "Transport supprimé avec succès",
     "bannerImage": "Image de transport",
     "bannerImageDescription": "Ajoutez une photo de votre transport",
-    "bannerImagePlaceholder": "Ajoutez une photo de votre vol, train, bus, etc."
+    "bannerImagePlaceholder": "Ajoutez une photo de votre vol, train, bus, etc.",
+    "arrivalDatePlaceholder": "Le même jour",
+    "companyPlaceholder": "ex. Air France",
+    "confirmationCodePlaceholder": "ex. ABC123",
+    "createSuccess": "Transport ajouté",
+    "disableLocation": "Ne pas afficher sur la carte",
+    "enableLocation": "Afficher sur la carte",
+    "fromLocationPlaceholder": "ex. Paris (CDG)",
+    "locationDisabled": "Lieu masqué sur la carte",
+    "noTransportation": "Aucun transport ajouté",
+    "toLocationPlaceholder": "ex. Tokyo (HND)",
+    "updateSuccess": "Transport mis à jour"
   },
   "lodging": {
     "title": "Hébergements",
@@ -283,7 +361,12 @@
     "deleteSuccess": "Hébergement supprimé avec succès",
     "bannerImage": "Image d'hébergement",
     "bannerImageDescription": "Ajoutez une photo de votre hébergement",
-    "bannerImagePlaceholder": "Ajoutez une photo de votre hôtel, Airbnb, etc."
+    "bannerImagePlaceholder": "Ajoutez une photo de votre hôtel, Airbnb, etc.",
+    "addressPlaceholder": "123 rue Principale, Ville, Pays",
+    "confirmationCodePlaceholder": "ex. ABC123",
+    "createSuccess": "Hébergement ajouté",
+    "namePlaceholder": "ex. Grand Hôtel",
+    "updateSuccess": "Hébergement mis à jour"
   },
   "activities": {
     "title": "Activités",
@@ -305,7 +388,12 @@
     "bannerImage": "Image d'activité",
     "bannerImageDescription": "Ajoutez une photo de votre activité",
     "bannerImagePlaceholder": "Ajoutez une photo de votre tour, excursion, etc.",
-    "upcomingActivities": "Activités à venir"
+    "upcomingActivities": "Activités à venir",
+    "confirmationCodePlaceholder": "ex. ABC123",
+    "createSuccess": "Activité ajoutée",
+    "locationPlaceholder": "ex. Musée national",
+    "namePlaceholder": "ex. Visite du musée",
+    "updateSuccess": "Activité mise à jour"
   },
   "calendar": {
     "title": "Calendrier",
@@ -316,7 +404,9 @@
     "noEvents": "Aucun événement",
     "upcomingTrips": "Voyages à venir",
     "noUpcomingTrips": "Pas de voyages à venir",
-    "noUpcomingMessage": "Vous n'avez pas de voyages à venir. Créez un nouveau voyage pour l'ajouter à votre calendrier."
+    "noUpcomingMessage": "Vous n'avez pas de voyages à venir. Créez un nouveau voyage pour l'ajouter à votre calendrier.",
+    "noUpcomingOffline": "Aucun voyage hors ligne à venir",
+    "noUpcomingOfflineMessage": "Enregistrez des voyages hors ligne pour les voir ici"
   },
   "documents": {
     "title": "Documents",
@@ -352,7 +442,35 @@
     "quotaTooltip": "Votre espace de stockage pour ce voyage",
     "quotaUsage": "{{used}} / {{total}} utilisés",
     "quotaFull": "Limite de stockage atteinte — vous avez utilisé tout votre quota pour ce voyage. Supprimez certains de vos documents pour libérer de l'espace.",
-    "attachFailed": "Enregistré, mais un document n'a pas pu être ajouté. Retirez-le de la liste ou réessayez."
+    "attachFailed": "Enregistré, mais un document n'a pas pu être ajouté. Retirez-le de la liste ou réessayez.",
+    "noItemsFound": "Aucun élément trouvé",
+    "linked": "Document lié",
+    "linkFailed": "Impossible de lier le document",
+    "linkToItem": "Lier à un élément",
+    "noneInCategory": "Aucun document dans cette catégorie",
+    "preview": "Aperçu",
+    "linkDocument": "Lier le document",
+    "category": "Catégorie",
+    "selectItem": "Choisir un élément",
+    "noItemsInCategory": "Aucun élément dans cette catégorie.",
+    "organizeHint": "Organisez vos fichiers. Les fichiers non liés apparaissent dans la première section.",
+    "sectionGeneral": "Documents généraux / non liés",
+    "sectionActivity": "Documents d'activités",
+    "sectionTransport": "Documents de transport",
+    "sectionLodging": "Documents d'hébergement",
+    "pdfNativeHint": "Les PDF s'ouvrent mieux dans le lecteur de votre appareil.",
+    "openInBrowser": "Ouvrir dans le navigateur",
+    "addMore": "Ajouter d'autres documents",
+    "existing": "Documents importés",
+    "new": "Nouveaux documents à importer",
+    "noTripsMessage": "Créez d'abord un voyage pour gérer des documents",
+    "notAvailableOffline": "Documents indisponibles hors ligne",
+    "selectTrip": "Choisir un voyage",
+    "selectTripDescription": "Choisissez le voyage dont vous voulez gérer les documents",
+    "unsupportedFormat": "Format de fichier non pris en charge. Autorisés : PDF, DOC, DOCX, TXT, PNG, JPG, JPEG",
+    "unnamedItem": "Élément sans nom",
+    "uploading": "Import en cours…",
+    "confirmUpload": "Confirmer l'import"
   },
   "offline": {
     "saveOffline": "Enreg. hors ligne",
@@ -373,7 +491,19 @@
     "removeWhileOffline": "Vous êtes hors ligne : la copie enregistrée est conservée pour ne pas la perdre.",
     "removeConfirm": "Supprimer ce voyage et ses documents de cet appareil ? Vous pourrez l'enregistrer à nouveau une fois en ligne.",
     "stillOffline": "Toujours pas de connexion au serveur",
-    "tryAgain": "Réessayer"
+    "tryAgain": "Réessayer",
+    "badge": "Hors ligne",
+    "check_offline_data": "Rechercher des données hors ligne",
+    "login_message": "Vérifiez votre connexion internet et réessayez.",
+    "noOfflineTrips": "Aucun voyage hors ligne",
+    "no_offline_data": "Aucune donnée hors ligne disponible",
+    "offlineMode": "Mode hors ligne",
+    "offline_title": "Vous êtes hors ligne",
+    "removeTrip": "Retirer le voyage hors ligne",
+    "saveTripsMessage": "Enregistrez des voyages pour une utilisation hors ligne en ouvrant un voyage et en cliquant sur « Enregistrer hors ligne »",
+    "savedOffline": "Enregistré hors ligne",
+    "showingSaved": "Affichage des voyages enregistrés",
+    "viewingOffline": "Affichage des voyages hors ligne"
   },
   "sharing": {
     "shareTrip": "Partager le voyage",
@@ -416,7 +546,14 @@
     "ownerChanged": "{{name}} est maintenant propriétaire de ce voyage",
     "leaveTrip": "Quitter ce voyage",
     "leaveConfirm": "Quitter ce voyage ? Vous n'y aurez plus accès tant qu'on ne le partagera pas de nouveau avec vous.",
-    "leftTrip": "Vous avez quitté le voyage"
+    "leftTrip": "Vous avez quitté le voyage",
+    "brainstormHidden": "Les idées sont maintenant masquées dans le lien public",
+    "brainstormVisible": "Les idées sont maintenant visibles dans le lien public",
+    "inviteMember": "Inviter un membre",
+    "manageAccess": "Gérer les accès",
+    "share": "Partager",
+    "shareBrainstorm": "Partager la page d'idées",
+    "shareBrainstormDesc": "Autoriser les visiteurs du lien public à voir les idées"
   },
   "dashboard": {
     "title": "Tableau de bord",
@@ -534,7 +671,22 @@
     "noPersonal": "Pas encore de checklists personnelles",
     "groupProgress": "Progression du groupe",
     "ownProgressShared": "{{checked}} / {{total}} cochés par vous",
-    "ownProgressPersonal": "{{checked}} / {{total}} cochés"
+    "ownProgressPersonal": "{{checked}} / {{total}} cochés",
+    "loadFailed": "Impossible de charger les listes",
+    "itemsLoadFailed": "Impossible de charger les éléments de la liste",
+    "nameRequired": "Veuillez saisir un nom de liste",
+    "createFailed": "Impossible de créer la liste",
+    "updateFailed": "Impossible de modifier la liste",
+    "deleteFailed": "Impossible de supprimer la liste",
+    "itemRequired": "Veuillez saisir une description",
+    "itemAddFailed": "Impossible d'ajouter l'élément",
+    "itemUpdateFailed": "Impossible de modifier l'élément",
+    "deleteItemConfirm": "Supprimer cet élément ?",
+    "itemDeleteFailed": "Impossible de supprimer l'élément",
+    "statusFailed": "Impossible de mettre à jour l'état",
+    "addShort": "Ajouter",
+    "itemChecked": "Élément coché",
+    "itemUnchecked": "Élément décoché"
   },
   "budget": {
     "title": "Budget de voyage",
@@ -634,7 +786,8 @@
     "formerMember": "Ancien membre",
     "confirmDeleteExpense": "Supprimer cette dépense ?",
     "unconverted_one": "{{count}} montant dans une autre devise n'est pas inclus : aucun taux de change n'est disponible.",
-    "unconverted_other": "{{count}} montants dans une autre devise ne sont pas inclus : aucun taux de change n'est disponible."
+    "unconverted_other": "{{count}} montants dans une autre devise ne sont pas inclus : aucun taux de change n'est disponible.",
+    "add": "Ajouter"
   },
   "errors": {
     "required": "{{field}} est requis",
@@ -652,7 +805,16 @@
     "crashTitle": "Une erreur est survenue",
     "crashMessage": "Cet écran a rencontré un problème. Vos données sont intactes : rechargez la page ou revenez à vos voyages.",
     "reload": "Recharger",
-    "backToTrips": "Retour à mes voyages"
+    "backToTrips": "Retour à mes voyages",
+    "dateOutOfRange": "La date doit être comprise dans les dates du voyage",
+    "downloadFailed": "Échec du téléchargement",
+    "fetchFailed": "Impossible de charger les documents",
+    "invalidImage": "Veuillez choisir un fichier image",
+    "invalidUrl": "Doit être un lien http(s) valide",
+    "tripNotFound": "Voyage introuvable",
+    "updateFailed": "Impossible de mettre à jour les réglages",
+    "uploadFailed": "Impossible d'importer le document",
+    "viewFailed": "Impossible d'afficher le document"
   },
   "realtime": {
     "live": "En direct",
@@ -690,7 +852,45 @@
     "updated": "Élément mis à jour",
     "created": "Élément créé",
     "saveFailed": "Échec de l'enregistrement",
-    "backToCanvas": "Retour au canevas"
+    "backToCanvas": "Retour au canevas",
+    "deleteGroup": "Supprimer le groupe (les éléments sont conservés)",
+    "showOnMap": "Afficher sur la carte",
+    "clickToAdd": "Cliquez n'importe où pour ajouter un élément",
+    "editItem": "Modifier l'élément",
+    "idea": "Idée",
+    "image": "Image",
+    "itemType": "Type",
+    "legend": "Types d'éléments",
+    "location": "Lieu",
+    "locationFound": "Lieu trouvé",
+    "locationNotFound": "Lieu introuvable : essayez une adresse plus précise",
+    "locationPlaceholder": "ex. Tokyo, Japon",
+    "noTripsMessage": "Créez d'abord un voyage pour commencer à rassembler des idées",
+    "notes": "Notes",
+    "priority": "Priorité / ordre",
+    "priorityHint": "0 = pas de priorité, 1 = premier, 2 = deuxième, etc.",
+    "priorityMapHint": "Ce numéro apparaîtra sur le repère de la carte",
+    "searchLocation": "Rechercher un lieu…",
+    "selectTrip": "Choisir un voyage",
+    "selectTripDescription": "Choisissez le voyage pour lequel rassembler des idées",
+    "start": "Commencer",
+    "uploadImage": "Cliquez pour importer une image",
+    "url": "URL",
+    "viewBoard": "Voir le tableau d'idées",
+    "types": {
+      "place": "Lieu",
+      "note": "Note",
+      "image": "Image",
+      "link": "Lien",
+      "idea": "Idée rapide"
+    },
+    "placeholders": {
+      "place": "Restaurant, monument, plage…",
+      "note": "Notez vos idées…",
+      "image": "Ajoutez une légende…",
+      "link": "Collez une URL…",
+      "idea": "Notez une idée rapide…"
+    }
   },
   "today": {
     "title": "Aujourd'hui",
@@ -727,7 +927,23 @@
     "checklists": "{{done}}/{{total}} éléments de checklist faits",
     "documents": "{{count}} documents conservés",
     "footer": "Fait ensemble. À la prochaine !",
-    "ideasDone": "{{done}} idées faites sur {{count}}"
+    "ideasDone": "{{done}} idées faites sur {{count}}",
+    "transport": {
+      "flight_one": "{{count}} vol",
+      "flight_other": "{{count}} vols",
+      "train_one": "{{count}} train",
+      "train_other": "{{count}} trains",
+      "bus_one": "{{count}} bus",
+      "bus_other": "{{count}} bus",
+      "car_one": "{{count}} trajet en voiture",
+      "car_other": "{{count}} trajets en voiture",
+      "ship_one": "{{count}} bateau",
+      "ship_other": "{{count}} bateaux",
+      "ferry_one": "{{count}} ferry",
+      "ferry_other": "{{count}} ferries",
+      "other_one": "{{count}} autre",
+      "other_other": "{{count}} autres"
+    }
   },
   "nearby": {
     "title": "À proximité ?",
@@ -755,7 +971,8 @@
     "topPicks": "Priorités",
     "closest": "Au plus près",
     "noneInRadius": "Rien à moins de {{km}} km.",
-    "beyond": "{{count}} de plus au-delà de {{km}} km — tout afficher"
+    "beyond": "{{count}} de plus au-delà de {{km}} km — tout afficher",
+    "radiusLabel": "Distance maximale"
   },
   "participants": {
     "whoGoing": "Qui participe ?",
@@ -798,7 +1015,25 @@
     "viewDocuments": "Voir les documents ({{count}})"
   },
   "map": {
-    "loadFailed": "La carte n'a pas pu être chargée."
+    "loadFailed": "La carte n'a pas pu être chargée.",
+    "unavailable": "Carte indisponible",
+    "zoomIn": "Zoom avant",
+    "zoomOut": "Zoom arrière",
+    "changeStyle": "Changer le style de carte",
+    "center": "Centrer sur le voyage",
+    "legendTrip": "Voyage",
+    "legendActivity": "Activité",
+    "legendStay": "Hébergement",
+    "legendTransport": "Transport",
+    "legendTripLocation": "Lieu du voyage",
+    "legendLodging": "Hébergement",
+    "legendFrom": "Transport (départ)",
+    "legendTo": "Transport (arrivée)",
+    "loading": "Chargement de la carte…",
+    "notConfigured": "Les cartes ne sont pas configurées sur ce serveur.",
+    "step": "Étape {{number}}",
+    "from": "Départ",
+    "to": "Arrivée"
   },
   "verifyEmail": {
     "confirmedTitle": "Adresse e-mail confirmée",
@@ -811,5 +1046,64 @@
     "banner": "Confirmez votre adresse e-mail : ouvrez le lien envoyé à {{email}}. D'ici là, personne ne peut partager de voyage avec vous.",
     "resend": "Renvoyer l'e-mail",
     "checkInbox": "Nous vous avons envoyé un e-mail pour confirmer votre adresse"
+  },
+  "notFound": {
+    "title": "Page introuvable",
+    "message": "Désolé, la page que vous cherchez est introuvable. Elle a peut-être été déplacée ou n'existe pas.",
+    "back": "Retour",
+    "dashboard": "Aller au tableau de bord",
+    "trips": "Voir les voyages"
+  },
+  "status": {
+    "booked": "Réservé",
+    "confirmed": "Confirmé",
+    "pending": "En attente",
+    "upcoming": "À venir",
+    "active": "En cours",
+    "completed": "Terminé",
+    "cancelled": "Annulé",
+    "notStarted": "Pas commencé",
+    "draft": "Brouillon",
+    "owner": "Propriétaire",
+    "editor": "Éditeur",
+    "viewer": "Lecteur"
+  },
+  "apiKeys": {
+    "confirmRevoke": "Révoquer cette clé API ? Les applications qui l'utilisent cesseront de fonctionner immédiatement.",
+    "copyFailed": "Impossible de copier dans le presse-papiers",
+    "create": "Nouvelle clé",
+    "createFailed": "Impossible de créer la clé API",
+    "createTitle": "Créer une clé API",
+    "created": "Créée",
+    "empty": "Vous n'avez pas encore de clé API. Créez-en une pour interroger vos voyages par programme.",
+    "expired": "Expirée",
+    "expires": "Expire",
+    "expiry": "Expiration (facultatif)",
+    "expiryHelp": "Laissez vide pour une clé qui n'expire jamais.",
+    "lastUsed": "Dernière utilisation",
+    "loadFailed": "Impossible de charger les clés API",
+    "name": "Nom",
+    "namePlaceholder": "ex. Widget du tableau de bord",
+    "nameRequired": "Le nom est requis",
+    "never": "jamais",
+    "revoke": "Révoquer",
+    "revokeFailed": "Impossible de révoquer la clé",
+    "revoked": "Clé API révoquée",
+    "savedTitle": "Enregistrez votre nouvelle clé API",
+    "savedWarning": "Copiez cette clé maintenant. Pour votre sécurité, elle ne sera plus affichée.",
+    "subtitle": "Jetons d'accès en lecture seule pour widgets et intégrations",
+    "title": "Clés API",
+    "usageHint": "Envoyez-la sous la forme",
+    "usageHint2": "sur les requêtes en lecture seule."
+  },
+  "transport": {
+    "preTrip": "Transport avant le voyage",
+    "selectTransport": "Choisir un transport"
+  },
+  "warnings": {
+    "arrivalAfterTrip": "L'arrivée a lieu après la fin du voyage",
+    "bothBeforeTrip": "Le départ et l'arrivée ont lieu avant le début du voyage",
+    "departureAfterTrip": "Le départ a lieu après la fin du voyage",
+    "departureBeforeTrip": "Le départ a lieu avant le début du voyage (l'arrivée sera pendant le voyage)"
   }
 }
