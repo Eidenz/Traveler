@@ -73,6 +73,13 @@ To run the application, you must configure the following environment variables.
 | `PORT` | Port for the backend server | `5000` | No |
 | `JWT_SECRET` | Secret key for session signing | - | **Yes** |
 | `FRONTEND_URL` | Public URL of the app (used in emails) | - | **Yes** |
+| `CORS_ORIGINS` | Comma-separated origins allowed to call the API (the public URL, plus `capacitor://localhost,https://localhost` for the Android app) | localhost | In production |
+| `TRUST_PROXY` | Set to `1` when running behind a reverse proxy, so rate limits see each visitor's own address | off | Behind a proxy |
+| `ALLOW_REGISTRATION` | Set to `false` to close self-service sign-up (existing accounts keep working) | `true` | No |
+| `JWT_EXPIRY` / `JWT_REMEMBER_EXPIRY` | Session lifetime, without and with "Remember me" | `3d` / `30d` | No |
+| `UPLOAD_QUOTA_MB` | Document storage per user per trip | `500` | No |
+| `UPLOAD_IMAGE_MAX_MB` | Largest cover, banner, avatar or board picture | `15` | No |
+| `DB_PATH` / `UPLOADS_DIR` | Alternative locations for the database file and the uploads folder | bundled | No |
 
 ### Email Service (SMTP)
 

@@ -20,9 +20,19 @@ services:
       - EMAIL_PORT=465
       - EMAIL_USER=your_smtp_username
       - EMAIL_PASS=your_smtp_password_or_api_key
-      - EMAIL_FROM="Traveler <no-reply@yourdomain.com>"
+      # No quotes around the value: in this list syntax they would become part of it
+      - EMAIL_FROM=Traveler <no-reply@yourdomain.com>
       - FRONTEND_URL=http://traveler.myapp.com
       - CORS_ORIGINS=http://traveler.myapp.com,capacitor://localhost,https://localhost
       - VITE_MAPBOX_TOKEN=your_mapbox_token_here
       - VITE_BACKEND_URL=http://traveler.myapp.com
+      # --- Optional ---
+      # Behind a reverse proxy (nginx, Caddy, Traefik, Cloudflare...) set this so
+      # rate limits see each visitor's own address instead of the proxy's:
+      # - TRUST_PROXY=1
+      # Close self-service sign-up once your accounts exist:
+      # - ALLOW_REGISTRATION=false
+      # Document storage per user per trip (MB) and largest picture upload (MB):
+      # - UPLOAD_QUOTA_MB=500
+      # - UPLOAD_IMAGE_MAX_MB=15
     restart: unless-stopped

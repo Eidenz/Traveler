@@ -4,7 +4,18 @@ import reactHooks from 'eslint-plugin-react-hooks'
 import reactRefresh from 'eslint-plugin-react-refresh'
 
 export default [
-  { ignores: ['dist'] },
+  // android/ holds the Capacitor project, including a copy of the built
+  // bundle: linting that reported thousands of errors that are not ours
+  { ignores: ['dist', 'android'] },
+  {
+    // Build configuration and the service worker run outside the page
+    files: ['*.config.js'],
+    languageOptions: { globals: globals.node },
+  },
+  {
+    files: ['public/serviceWorker.js'],
+    languageOptions: { globals: globals.serviceworker },
+  },
   {
     files: ['**/*.{js,jsx}'],
     languageOptions: {

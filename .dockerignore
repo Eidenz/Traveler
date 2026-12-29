@@ -21,3 +21,12 @@ client/dist
 Dockerfile*
 docker-compose*
 README.md
+
+# Android project: not needed by the image, and the local signing keystores
+# and key.properties live there (untracked) — never bake those into a layer
+client/android
+
+# Local data and tests
+data
+server/uploads
+server/test

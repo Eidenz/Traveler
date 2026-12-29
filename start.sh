@@ -12,8 +12,8 @@ while [[ "$#" -gt 0 ]]; do
         -d|--development) MODE="dev" ;;
         -h|--help) 
             echo "Usage: ./start.sh [-p|--production] [-d|--development] [-h|--help]"
-            echo "  -p, --production    Start in production mode"
-            echo "  -d, --development   Start in development mode (default)"
+            echo "  -p, --production    Start in production mode (default)"
+            echo "  -d, --development   Start in development mode"
             echo "  -h, --help          Display this help message"
             exit 0
             ;;
@@ -26,9 +26,9 @@ done
 echo "Creating data directories..."
 mkdir -p data/uploads/documents data/uploads/trips data/uploads/profiles data/db
 
-# Set proper permissions
-echo "Setting permissions..."
-chmod -R 777 data
+# No chmod here: the container's entrypoint hands these directories to its
+# unprivileged runtime user on every start. Making them world-writable would
+# expose the database and the uploaded documents to every account on the host.
 
 # Start the Docker container in the requested mode
 if [ "$MODE" == "prod" ]; then
