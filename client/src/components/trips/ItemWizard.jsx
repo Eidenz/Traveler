@@ -1,5 +1,5 @@
 // client/src/components/trips/ItemWizard.jsx
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
     ChevronLeft, ChevronRight, X, Check, Calendar, Clock, MapPin,
     Plane, Train, Bus, Car, Ship, Bed, Coffee, Upload, Image as ImageIcon,
@@ -17,6 +17,7 @@ import { transportAPI, lodgingAPI, activityAPI, documentAPI, budgetAPI } from '.
 import { geocodeLocation } from '../../utils/geocoding';
 import { getImageUrl } from '../../utils/imageUtils';
 import { symbolFor } from '../../utils/currencyUtils';
+import { toLocalDate, formatDate } from '../../utils/dateUtils';
 
 /**
  * Step-based wizard for creating/editing activities, lodging, and transport.
@@ -79,6 +80,12 @@ const ItemWizard = ({
         setExpenseSplitIds(next);
     };
     const [bannerImage, setBannerImage] = useState(null);
+    // What this wizard session already saved. A failure after the item itself
+    // was created (a document over quota, a dropped connection) leaves the
+    // wizard open for another try — that try must UPDATE the item it created,
+    // not create a second one, and must not attach the expense twice.
+    const savedItemIdRef = useRef(null);
+    const expenseSavedRef = useRef(false);
     const [documentFiles, setDocumentFiles] = useState([]); // Array of {file, isPersonal} objects for NEW uploads
     const [documentLinks, setDocumentLinks] = useState([]); // Array of {url, title, isPersonal} for NEW link documents
     const [existingDocuments, setExistingDocuments] = useState([]); // Existing documents from the server
@@ -91,7 +98,7 @@ const ItemWizard = ({
 
     // Get initial form data based on type
     function getInitialFormData(type, defaultDate) {
-        const baseDate = defaultDate ? new Date(defaultDate) : new Date();
+        const baseDate = (defaultDate && toLocalDate(defaultDate)) || new Date();
 
         if (type === 'activity') {
             return {
@@ -187,8 +194,11 @@ const ItemWizard = ({
             setExpenseLinkQuery('');
             setExpenseLinkId(null);
             setDocumentFiles([]);
+            setDocumentLinks([]);
             setExistingDocuments([]);
             setBannerImage(null);
+            savedItemIdRef.current = null;
+            expenseSavedRef.current = false;
             setCurrentStep(0);
             setErrors({});
             setWarnings({});
@@ -546,6 +556,8 @@ const ItemWizard = ({
     };
 
     // Upload queued files and create queued link documents for the saved item
+    // Each one leaves the queue as soon as it is stored, so a retry after a
+    // failure only sends what is still missing.
     const savePendingDocuments = async (referenceType, referenceId) => {
         for (const doc of documentFiles) {
             const docData = new FormData();
@@ -554,6 +566,7 @@ const ItemWizard = ({
             docData.append('reference_id', referenceId);
             docData.append('is_personal', doc.isPersonal ? 'true' : 'false');
             await documentAPI.uploadDocument(docData);
+            setDocumentFiles(prev => prev.filter(d => d !== doc));
         }
         for (const link of documentLinks) {
             await documentAPI.createLinkDocument({
@@ -563,6 +576,7 @@ const ItemWizard = ({
                 reference_id: referenceId,
                 is_personal: link.isPersonal,
             });
+            setDocumentLinks(prev => prev.filter(l => l !== link));
         }
     };
 
@@ -583,9 +597,10 @@ const ItemWizard = ({
 
     // Apply the expense choices after the item itself is saved: unlink,
     // create-and-link, or link an existing shared expense
+    // Returns false when the expense could not be saved (already reported).
     const saveExpenseAttachment = async (referenceId) => {
         const budget = budgetInfo?.budget;
-        if (!budget) return;
+        if (!budget) return true;
         try {
             if (unlinkOnSave && linkedExpense) {
                 await budgetAPI.updateExpense(linkedExpense.id, {
@@ -611,9 +626,11 @@ const ItemWizard = ({
                     reference_type: expenseRefType, reference_id: referenceId, trip_id: tripId,
                 }, tripId);
             }
+            return true;
         } catch (error) {
             console.error('Error attaching expense:', error);
             toast.error(t('itemExpense.saveFailed', 'Saved, but the shared expense could not be attached'));
+            return false;
         }
     };
 
@@ -791,74 +808,85 @@ const ItemWizard = ({
             return;
         }
 
+        // The item to update: the one being edited, or the one an earlier
+        // attempt of this same wizard session already created
+        const existingId = isEditMode ? itemId : savedItemIdRef.current;
+        const isRetry = !isEditMode && !!savedItemIdRef.current;
+
+        let savedId = existingId;
         try {
             setIsLoading(true);
 
             let formattedData = { ...formData };
             // '[]' means the whole group; a JSON id list pins a subset
             formattedData.participant_ids = JSON.stringify(participantIds ?? []);
-            let response;
+            if (bannerImage) formattedData.banner_image = bannerImage;
 
             if (type === 'activity') {
                 formattedData.date = formData.date ? dayjs(formData.date).format('YYYY-MM-DD') : null;
-                if (bannerImage) formattedData.banner_image = bannerImage;
 
-                if (isEditMode) {
-                    response = await activityAPI.updateActivity(itemId, formattedData, tripId);
-                    toast.success(t('activities.updateSuccess', 'Activity updated successfully'));
+                if (existingId) {
+                    await activityAPI.updateActivity(existingId, formattedData, tripId);
+                    if (!isRetry) toast.success(t('activities.updateSuccess', 'Activity updated successfully'));
                 } else {
-                    response = await activityAPI.createActivity(tripId, formattedData);
+                    const response = await activityAPI.createActivity(tripId, formattedData);
+                    savedId = response.data.activity.id;
                     toast.success(t('activities.createSuccess', 'Activity added successfully'));
                 }
-
-                // Upload documents / create links if any queued
-                const activityId = isEditMode ? itemId : response.data.activity.id;
-                await savePendingDocuments('activity', activityId);
-                await saveExpenseAttachment(activityId);
             } else if (type === 'lodging') {
                 formattedData.check_in = formData.check_in ? dayjs(formData.check_in).format('YYYY-MM-DD') : null;
                 formattedData.check_out = formData.check_out ? dayjs(formData.check_out).format('YYYY-MM-DD') : null;
-                if (bannerImage) formattedData.banner_image = bannerImage;
 
-                if (isEditMode) {
-                    response = await lodgingAPI.updateLodging(itemId, formattedData, tripId);
-                    toast.success(t('lodging.updateSuccess', 'Lodging updated successfully'));
+                if (existingId) {
+                    await lodgingAPI.updateLodging(existingId, formattedData, tripId);
+                    if (!isRetry) toast.success(t('lodging.updateSuccess', 'Lodging updated successfully'));
                 } else {
-                    response = await lodgingAPI.createLodging(tripId, formattedData);
+                    const response = await lodgingAPI.createLodging(tripId, formattedData);
+                    savedId = response.data.lodging.id;
                     toast.success(t('lodging.createSuccess', 'Lodging added successfully'));
                 }
-
-                // Upload documents / create links if any queued
-                const lodgingId = isEditMode ? itemId : response.data.lodging.id;
-                await savePendingDocuments('lodging', lodgingId);
-                await saveExpenseAttachment(lodgingId);
             } else if (type === 'transport') {
                 formattedData.departure_date = formData.departure_date ? dayjs(formData.departure_date).format('YYYY-MM-DD') : null;
                 formattedData.arrival_date = formData.arrival_date
                     ? dayjs(formData.arrival_date).format('YYYY-MM-DD')
                     : formattedData.departure_date;
-                if (bannerImage) formattedData.banner_image = bannerImage;
 
-                if (isEditMode) {
-                    response = await transportAPI.updateTransportation(itemId, formattedData, tripId);
-                    toast.success(t('transportation.updateSuccess', 'Transportation updated successfully'));
+                if (existingId) {
+                    await transportAPI.updateTransportation(existingId, formattedData, tripId);
+                    if (!isRetry) toast.success(t('transportation.updateSuccess', 'Transportation updated successfully'));
                 } else {
-                    response = await transportAPI.createTransportation(tripId, formattedData);
+                    const response = await transportAPI.createTransportation(tripId, formattedData);
+                    savedId = response.data.transportation.id;
                     toast.success(t('transportation.createSuccess', 'Transportation added successfully'));
                 }
-
-                // Upload documents / create links if any queued
-                const transportId = isEditMode ? itemId : response.data.transportation.id;
-                await savePendingDocuments('transportation', transportId);
-                await saveExpenseAttachment(transportId);
             }
+            if (!isEditMode) savedItemIdRef.current = savedId;
+        } catch (error) {
+            console.error('Error saving:', error);
+            toast.error(error.response?.data?.message || t('errors.saveFailed', { item: type }));
+            setIsLoading(false);
+            return;
+        }
+
+        // The item is saved from here on. What follows are attachments: a
+        // failure keeps the wizard open so the rest can be retried or removed.
+        try {
+            if (!expenseSavedRef.current) {
+                expenseSavedRef.current = await saveExpenseAttachment(savedId);
+            }
+
+            const documentRefType = type === 'transport' ? 'transportation' : type;
+            await savePendingDocuments(documentRefType, savedId);
 
             if (onSuccess) onSuccess();
             onClose();
         } catch (error) {
-            console.error('Error saving:', error);
+            console.error('Error saving attachments:', error);
             // A 413 here means a queued document hit the upload quota
-            toast.error(uploadErrorMessage(error, t, t('errors.saveFailed', { item: type })));
+            toast.error(uploadErrorMessage(error, t, t(
+                'documents.attachFailed',
+                'Saved, but a document could not be added. Remove it from the list or try again.'
+            )));
         } finally {
             setIsLoading(false);
         }
@@ -1036,8 +1064,8 @@ const ItemWizard = ({
                                         selected={formData.date}
                                         onChange={(date) => handleChange('date', date)}
                                         dateFormat="MMMM d, yyyy"
-                                        minDate={tripStartDate ? new Date(tripStartDate) : null}
-                                        maxDate={tripEndDate ? new Date(tripEndDate) : null}
+                                        minDate={toLocalDate(tripStartDate)}
+                                        maxDate={toLocalDate(tripEndDate)}
                                         className={`w-full pl-10 pr-4 py-3 rounded-xl border ${errors.date
                                             ? 'border-red-500 focus:ring-red-500'
                                             : 'border-gray-200 dark:border-gray-600 focus:ring-purple-500'
@@ -1243,8 +1271,8 @@ const ItemWizard = ({
                                         selected={formData.check_in}
                                         onChange={(date) => handleChange('check_in', date)}
                                         dateFormat="MMMM d, yyyy"
-                                        minDate={tripStartDate ? new Date(tripStartDate) : null}
-                                        maxDate={tripEndDate ? new Date(tripEndDate) : null}
+                                        minDate={toLocalDate(tripStartDate)}
+                                        maxDate={toLocalDate(tripEndDate)}
                                         className={`w-full pl-10 pr-4 py-3 rounded-xl border ${errors.check_in
                                             ? 'border-red-500 focus:ring-red-500'
                                             : 'border-gray-200 dark:border-gray-600 focus:ring-green-500'
@@ -1817,7 +1845,7 @@ const ItemWizard = ({
                                             {expense.name}
                                         </span>
                                         <span className="text-xs text-gray-500 dark:text-gray-400 flex-shrink-0">
-                                            {expense.amount}{currencySymbol} · {dayjs(expense.date).format('MMM D')}
+                                            {expense.amount}{currencySymbol} · {formatDate(expense.date, 'MMM D')}
                                         </span>
                                     </button>
                                 ))}

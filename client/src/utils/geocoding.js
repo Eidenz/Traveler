@@ -10,28 +10,50 @@ import { MAPBOX_TOKEN } from '../config/env';
  * @param {string} location - Location text (e.g., "Tokyo, Japan")
  * @returns {Promise<{lng: number, lat: number} | null>} Coordinates or null if not found
  */
-export const geocodeLocation = async (location) => {
+// Answers already obtained in this session, by normalised text. The trip map
+// looks up every located item each time it mounts — on opening a trip, after
+// every save, when a phone scrolls the map back into view — and each lookup
+// was a new billable request for the same place name.
+//
+// Kept in memory only, on purpose: Mapbox's terms allow results of this
+// (temporary) geocoding endpoint to be cached for the session, not stored.
+const geocodeCache = new Map(); // key -> Promise<{lng, lat} | null>
+
+export const geocodeLocation = (location) => {
     if (!location || !MAPBOX_TOKEN) {
-        return null;
+        return Promise.resolve(null);
     }
 
-    try {
-        const encodedLocation = encodeURIComponent(location);
-        const url = `https://api.mapbox.com/geocoding/v5/mapbox.places/${encodedLocation}.json?access_token=${MAPBOX_TOKEN}&limit=1`;
+    const key = String(location).trim().toLowerCase();
+    if (geocodeCache.has(key)) {
+        return geocodeCache.get(key);
+    }
 
-        const response = await fetch(url);
-        const data = await response.json();
+    const lookup = (async () => {
+        try {
+            const encodedLocation = encodeURIComponent(location);
+            const url = `https://api.mapbox.com/geocoding/v5/mapbox.places/${encodedLocation}.json?access_token=${MAPBOX_TOKEN}&limit=1`;
 
-        if (data.features && data.features.length > 0) {
-            const [lng, lat] = data.features[0].center;
-            return { lng, lat };
+            const response = await fetch(url);
+            if (!response.ok) throw new Error(`geocoding answered ${response.status}`);
+            const data = await response.json();
+
+            if (data.features && data.features.length > 0) {
+                const [lng, lat] = data.features[0].center;
+                return { lng, lat };
+            }
+
+            return null; // a real "not found": remembered too
+        } catch (error) {
+            console.error('Geocoding error:', error);
+            // A failed request says nothing about the place — ask again next time
+            geocodeCache.delete(key);
+            return null;
         }
+    })();
 
-        return null;
-    } catch (error) {
-        console.error('Geocoding error:', error);
-        return null;
-    }
+    geocodeCache.set(key, lookup);
+    return lookup;
 };
 
 /**

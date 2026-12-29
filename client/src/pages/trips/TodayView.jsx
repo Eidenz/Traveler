@@ -5,6 +5,7 @@
 // Reached from the mobile bottom nav while inside a trip.
 
 import React, { useState, useEffect, useCallback } from 'react';
+import { formatDate } from '../../utils/dateUtils';
 import { useParams, Link } from 'react-router-dom';
 import {
   ArrowLeft, Plane, Bed, MapPin, FileText, Sun, ChevronRight, Loader2, FolderOpen, Compass, UserCheck,
@@ -50,9 +51,10 @@ const TodayView = () => {
 
   const today = dayjs().format('YYYY-MM-DD');
 
-  const fetchData = useCallback(async () => {
+  // `silent` refreshes in place (returning to the tab) without the spinner
+  const fetchData = useCallback(async ({ silent = false } = {}) => {
     try {
-      setLoading(true);
+      if (!silent) setLoading(true);
 
       // Online first; fall back to the offline snapshot saved from the trip
       // page (which auto-refreshes on every online open)
@@ -92,15 +94,25 @@ const TodayView = () => {
       const sameDay = (d) => d && dayjs(d).format('YYYY-MM-DD') === today;
 
       transportation.forEach((tr) => {
-        if (sameDay(tr.departure_date) || sameDay(tr.arrival_date)) {
+        const departsToday = sameDay(tr.departure_date);
+        const arrivesToday = sameDay(tr.arrival_date);
+        if (departsToday || arrivesToday) {
+          // A leg that left on an earlier day and lands today is listed by
+          // its ARRIVAL time: showing the departure clock would sort an
+          // overnight flight into the wrong part of the day and flag it
+          // "next up" after it has landed.
+          const arrivalOnly = !departsToday && arrivesToday;
+          const exact = arrivalOnly ? tr.arrival_time_exact : tr.departure_time_exact;
+          const freeText = arrivalOnly ? tr.arrival_time : tr.departure_time;
+          const route = `${tr.from_location} → ${tr.to_location}`;
           list.push({
             key: `transport-${tr.id}`,
             kind: 'transport',
-            title: tr.company || `${tr.from_location} → ${tr.to_location}`,
-            subtitle: `${tr.from_location} → ${tr.to_location}`,
-            timeLabel: displayTime(tr.departure_time_exact, tr.departure_time),
-            sortKey: effectiveTime(tr.departure_time_exact, tr.departure_time),
-            clock: tr.departure_time_exact,
+            title: tr.company || route,
+            subtitle: arrivalOnly ? `${t('today.arrival', 'Arrival')} · ${route}` : route,
+            timeLabel: displayTime(exact, freeText),
+            sortKey: effectiveTime(exact, freeText),
+            clock: exact,
             hasDocuments: tr.has_documents > 0,
             participantIds: tr.participant_ids,
             reference: { type: 'transportation', id: tr.id },
@@ -168,6 +180,27 @@ const TodayView = () => {
 
   useEffect(() => {
     fetchData();
+  }, [fetchData]);
+
+  // Keep the page honest when it stays open: a phone left on this screen
+  // overnight must not keep showing yesterday. Re-rendering every minute
+  // moves "today" and the "next up" marker along (a new date changes
+  // fetchData and so reloads the plan); coming back to the tab reloads it
+  // right away, since the plan may have changed in the meantime.
+  const [, setClockTick] = useState(0);
+  useEffect(() => {
+    const tick = () => setClockTick((n) => n + 1);
+    const onVisible = () => {
+      if (document.visibilityState !== 'visible') return;
+      tick();
+      fetchData({ silent: true });
+    };
+    const timer = setInterval(tick, 60 * 1000);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
   }, [fetchData]);
 
   const openDocuments = async (entry) => {
@@ -258,7 +291,7 @@ const TodayView = () => {
           </h1>
         </div>
         <p className="text-sm text-gray-500 dark:text-gray-400 mb-5 ml-9">
-          {dayjs().format('dddd, MMM D')}
+          {formatDate(dayjs(), 'dddd, MMM D')}
           {inTrip && (
             <span className="text-accent font-medium">
               {' · '}{t('today.dayOf', 'Day {{n}} of {{total}}', { n: dayNumber, total: totalDays })}

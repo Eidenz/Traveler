@@ -25,6 +25,12 @@ i18n
   .init({
     resources,
     fallbackLng: 'en',
+    // Only the languages we ship, by language alone: a browser reporting
+    // 'fr-FR' or 'en-US' resolves to 'fr' / 'en' (and that is what gets
+    // remembered — the raw regional code matched no flag in the switcher)
+    supportedLngs: ['en', 'fr'],
+    load: 'languageOnly',
+    nonExplicitSupportedLngs: true,
     debug: import.meta.env.DEV,
     
     interpolation: {

@@ -7,6 +7,7 @@ import useAuthStore from '../stores/authStore';
 import Input from '../components/ui/Input';
 import Button from '../components/ui/Button';
 import { useTranslation } from 'react-i18next';
+import useRegistrationOpen from '../hooks/useRegistrationOpen';
 
 const Register = () => {
   const [formData, setFormData] = useState({
@@ -20,6 +21,7 @@ const Register = () => {
   const { register, isAuthenticated, loading, error, clearError } = useAuthStore();
   const navigate = useNavigate();
   const { t } = useTranslation();
+  const registrationOpen = useRegistrationOpen();
   
   useEffect(() => {
     if (isAuthenticated) {
@@ -181,7 +183,13 @@ const Register = () => {
               </p>
             </div>
             
-            <form onSubmit={handleSubmit} className="space-y-5">
+            {!registrationOpen && (
+              <div className="mb-5 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-900/20 dark:text-amber-200">
+                {t('auth.registrationClosed', 'Sign-up is closed on this server. Ask whoever runs it for an account.')}
+              </div>
+            )}
+
+            <form onSubmit={handleSubmit} className={`space-y-5 ${registrationOpen ? '' : 'hidden'}`}>
               <Input
                 label={t('auth.fullName', 'Full name')}
                 type="text"

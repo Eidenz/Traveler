@@ -1,14 +1,14 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { formatDate } from '../../utils/dateUtils';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { Globe, Plane, Bed, Calendar, MapPin, Users, AlertCircle, Map, Lightbulb } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { hasMapbox } from '../../config/env';
 import usePanelWidth from '../../hooks/usePanelWidth';
 import toast from 'react-hot-toast';
-import dayjs from 'dayjs';
 
 import { tripAPI } from '../../services/api';
-import TripMap from '../../components/trips/TripMap';
+import { TripMap } from '../../components/maps/LazyMaps';
 import TripTimeline from '../../components/trips/TripTimeline';
 import TabNav from '../../components/trips/TabNav';
 import { getImageUrl } from '../../utils/imageUtils';
@@ -194,7 +194,7 @@ const PublicTripView = () => {
           <div className="flex items-center gap-1.5">
             <Calendar className="w-4 h-4" />
             <span>
-              {dayjs(trip.start_date).format('MMM D')} - {dayjs(trip.end_date).format('MMM D, YYYY')}
+              {formatDate(trip.start_date, 'MMM D')} - {formatDate(trip.end_date, 'MMM D, YYYY')}
             </span>
           </div>
         </div>
@@ -218,7 +218,7 @@ const PublicTripView = () => {
         <div className="flex gap-2">
           <AlertCircle className="w-4 h-4 text-yellow-600 dark:text-yellow-400 flex-shrink-0 mt-0.5" />
           <p className="text-xs text-yellow-900 dark:text-yellow-100">
-            {t('sharing.publicViewNotice', 'This is a public view. Sensitive information like confirmation codes and documents are hidden.')}
+            {t('sharing.publicViewNotice', 'This is a public view. Confirmation codes, notes and documents are hidden.')}
           </p>
         </div>
       </div>
@@ -398,7 +398,7 @@ const PublicTripView = () => {
                               {item.from_location} → {item.to_location}
                             </p>
                             <p className="text-sm text-gray-500 dark:text-gray-400">
-                              {dayjs(item.departure_date).format('MMM D')} • {item.company || item.type}
+                              {formatDate(item.departure_date, 'MMM D')} • {item.company || item.type}
                             </p>
                           </div>
                         </div>
@@ -433,7 +433,7 @@ const PublicTripView = () => {
                           <div>
                             <p className="font-medium text-gray-900 dark:text-white">{item.name}</p>
                             <p className="text-sm text-gray-500 dark:text-gray-400">
-                              {dayjs(item.check_in).format('MMM D')} - {dayjs(item.check_out).format('MMM D')}
+                              {formatDate(item.check_in, 'MMM D')} - {formatDate(item.check_out, 'MMM D')}
                             </p>
                           </div>
                         </div>
@@ -515,7 +515,7 @@ const PublicTripView = () => {
                             {item.from_location} → {item.to_location}
                           </p>
                           <p className="text-sm text-gray-500 dark:text-gray-400">
-                            {dayjs(item.departure_date).format('MMM D')} • {item.company || item.type}
+                            {formatDate(item.departure_date, 'MMM D')} • {item.company || item.type}
                           </p>
                         </div>
                       </div>
@@ -550,7 +550,7 @@ const PublicTripView = () => {
                         <div>
                           <p className="font-medium text-gray-900 dark:text-white">{item.name}</p>
                           <p className="text-sm text-gray-500 dark:text-gray-400">
-                            {dayjs(item.check_in).format('MMM D')} - {dayjs(item.check_out).format('MMM D')}
+                            {formatDate(item.check_in, 'MMM D')} - {formatDate(item.check_out, 'MMM D')}
                           </p>
                         </div>
                       </div>

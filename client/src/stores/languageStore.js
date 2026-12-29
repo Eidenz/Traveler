@@ -3,7 +3,8 @@ import { create } from 'zustand';
 import i18n from '../i18n';
 
 const useLanguageStore = create((set) => ({
-  language: localStorage.getItem('language') || 'en',
+  // What i18n actually resolved to ('fr', not 'fr-FR')
+  language: i18n.resolvedLanguage || 'en',
   
   setLanguage: (language) => {
     i18n.changeLanguage(language);
@@ -11,5 +12,10 @@ const useLanguageStore = create((set) => ({
     set({ language });
   }
 }));
+
+// Stay in step however the language changes
+i18n.on('languageChanged', () => {
+  useLanguageStore.setState({ language: i18n.resolvedLanguage || 'en' });
+});
 
 export default useLanguageStore;

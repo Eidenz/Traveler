@@ -1,5 +1,6 @@
 // client/src/components/trips/TripTimeline.jsx
 import React, { useState } from 'react';
+import { formatDate } from '../../utils/dateUtils';
 import {
   Plus, MapPin, Clock, Calendar, Ticket, FileText,
   ChevronDown, ChevronRight, Plane, Train, Bus, Car, Ship, MoreHorizontal, Bed, Coffee
@@ -45,8 +46,8 @@ const formatTransportTime = (transport) => {
   const sameDay = !transport.arrival_date || transport.departure_date === transport.arrival_date;
   if (sameDay) return `${dep} → ${arr}`;
 
-  const depDay = dayjs(transport.departure_date).format('D MMM');
-  const arrDay = dayjs(transport.arrival_date).format('D MMM');
+  const depDay = formatDate(transport.departure_date, 'D MMM');
+  const arrDay = formatDate(transport.arrival_date, 'D MMM');
   return `(${depDay}) ${dep} → (${arrDay}) ${arr}`;
 };
 
@@ -388,7 +389,7 @@ const DayGroup = ({
                 : 'text-gray-900 dark:text-white'
               }
             `}>
-              {dayjs(date).format('dddd, MMM D')}
+              {formatDate(date, 'dddd, MMM D')}
             </h3>
             {isToday && (
               <span className="text-xs px-2 py-0.5 bg-accent/10 text-accent rounded-full">
@@ -616,7 +617,7 @@ const TripTimeline = ({
           <p className="text-sm text-gray-500 dark:text-gray-400 flex items-center gap-1">
             <Calendar className="w-4 h-4" />
             <span className={isPersonalEnd ? 'text-accent font-medium' : undefined}>
-              {dayjs(trip.start_date).format('MMM D')} - {dayjs(effectiveEnd).format('MMM D, YYYY')}
+              {formatDate(trip.start_date, 'MMM D')} - {formatDate(effectiveEnd, 'MMM D, YYYY')}
             </span>
             <span className="mx-1">•</span>
             {days.length} {days.length === 1 ? 'day' : 'days'}
@@ -693,7 +694,7 @@ const TripTimeline = ({
           <div className="pt-2">
             <p className="text-sm text-gray-500 dark:text-gray-400">
               {isPersonalEnd
-                ? t('trips.yourTripEnds', 'Your trip ends — the group continues until {{date}}', { date: dayjs(trip.end_date).format('MMM D') })
+                ? t('trips.yourTripEnds', 'Your trip ends — the group continues until {{date}}', { date: formatDate(trip.end_date, 'MMM D') })
                 : t('trips.tripEnds', 'Trip ends')}
             </p>
           </div>

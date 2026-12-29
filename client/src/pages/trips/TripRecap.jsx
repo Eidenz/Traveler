@@ -4,12 +4,12 @@
 // section computed server-side per viewer), and the trip's artifacts.
 
 import React, { useState, useEffect, useCallback } from 'react';
+import { formatDate } from '../../utils/dateUtils';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import {
   ArrowLeft, Sparkles, CalendarDays, MapPin, Plane, Bed, Route,
   Lightbulb, CheckSquare, Camera, FileText, Users, Loader2, Scale, User
 } from 'lucide-react';
-import dayjs from 'dayjs';
 import toast from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
 
@@ -17,7 +17,7 @@ import { tripAPI } from '../../services/api';
 import { hasMapbox } from '../../config/env';
 import { getImageUrl } from '../../utils/imageUtils';
 import { symbolFor } from '../../utils/currencyUtils';
-import TripMap from '../../components/trips/TripMap';
+import { TripMap } from '../../components/maps/LazyMaps';
 
 const StatTile = ({ icon, value, label, tint }) => {
   const Icon = icon; // assigned in the body so eslint's no-unused-vars sees the JSX usage
@@ -111,7 +111,7 @@ const TripRecap = () => {
             {trip.name}
           </h1>
           <p className="text-white/80 text-sm mt-1">
-            {dayjs(trip.start_date).format('MMM D')} – {dayjs(trip.end_date).format('MMM D, YYYY')}
+            {formatDate(trip.start_date, 'MMM D')} – {formatDate(trip.end_date, 'MMM D, YYYY')}
             {trip.location && <> · {trip.location}</>}
           </p>
         </div>

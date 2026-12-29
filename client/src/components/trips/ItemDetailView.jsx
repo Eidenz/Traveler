@@ -4,6 +4,7 @@
 // notes especially — with an Edit button into the wizard. Fills the desktop
 // right panel or an 80vh modal on mobile, same shell as ItemWizard.
 import React from 'react';
+import { formatDate } from '../../utils/dateUtils';
 import {
   X, Edit3, Calendar, Clock, MapPin, Ticket, StickyNote, Users, Bed,
   FileText, Plane, Train, Bus, Car, Ship, MoreHorizontal, Coffee, ArrowRight,
@@ -88,11 +89,11 @@ const ItemDetailView = ({
 
   if (!item) return null;
 
-  const fmtDate = (d) => (d ? dayjs(d).format('dddd, MMM D, YYYY') : null);
+  const fmtDate = (d) => (d ? formatDate(d, 'dddd, MMM D, YYYY') : null);
   const fmtDateTime = (date, timeExact, timeText) => {
     if (!date) return null;
     const time = displayTime(timeExact, timeText);
-    return time ? `${dayjs(date).format('ddd, MMM D')} · ${time}` : dayjs(date).format('ddd, MMM D');
+    return time ? `${formatDate(date, 'ddd, MMM D')} · ${time}` : formatDate(date, 'ddd, MMM D');
   };
 
   const title = type === 'transport'

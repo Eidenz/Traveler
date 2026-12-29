@@ -21,7 +21,7 @@ import useBrainstormStore, { screenToWorld, ITEM_W, ITEM_H } from '../../stores/
 
 import BoardCanvas from '../../components/brainstorm/board/BoardCanvas';
 import ColorPalette from '../../components/brainstorm/board/ColorPalette';
-import BrainstormMap from '../../components/brainstorm/BrainstormMap';
+import { BrainstormMap } from '../../components/maps/LazyMaps';
 import BrainstormItemModal from '../../components/brainstorm/BrainstormItemModal';
 
 const Brainstorm = ({ tripId: propTripId, fromDashboard = false }) => {

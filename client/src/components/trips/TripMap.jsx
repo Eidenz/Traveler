@@ -197,6 +197,11 @@ const TripMap = ({
 
   // Geocode text locations when coordinates aren't available
   useEffect(() => {
+    // A newer run (the data changed while this one was still looking places
+    // up) must win: without this a slow older run could finish last and put
+    // back markers for items that had just been deleted.
+    let cancelled = false;
+
     const geocodeLocations = async () => {
       if (!hasToken) return;
 
@@ -275,6 +280,7 @@ const TripMap = ({
         const results = [];
         for (const item of itemsToGeocode) {
           const coords = await geocodeLocation(item.location);
+          if (cancelled) return;
           if (coords) {
             results.push({
               ...item,
@@ -290,6 +296,7 @@ const TripMap = ({
     };
 
     geocodeLocations();
+    return () => { cancelled = true; };
   }, [trip, activities, lodging, transportation, hasToken]);
 
   // Initialize map
@@ -357,9 +364,12 @@ const TripMap = ({
     }
     // Note: We intentionally exclude getMapPoints and getCenter from dependencies
     // because we only want to initialize the map once. Marker updates are handled
-    // by the separate marker update effect.
+    // by the separate marker update effect. mapStyle is deliberately NOT a
+    // dependency either: changing the style is done on the live map
+    // (toggleMapStyle); re-running this effect tore the map down and rebuilt
+    // it without its markers.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hasToken, mapStyle]);
+  }, [hasToken]);
 
   // Helper to create a marker element
   const createMarkerElement = useCallback((point, isSelected) => {
@@ -373,14 +383,17 @@ const TripMap = ({
 
     // Different styles based on type
     let bgColor = '#0f1419';
+    // Marker glyph: an emoji, or the step number for activities
     let content = '📍';
+    let isStepNumber = false;
 
     if (point.type === 'trip' && isMain) {
       bgColor = '#e63946';
       content = '🎯';
     } else if (point.type === 'activity') {
       bgColor = isSelected ? '#e63946' : '#8b5cf6';
-      content = `<span style="color: white; font-weight: 600; font-size: 14px;">${point.stepNumber}</span>`;
+      content = String(point.stepNumber ?? '');
+      isStepNumber = true;
     } else if (point.type === 'lodging') {
       bgColor = '#10b981';
       content = '🏨';
@@ -402,45 +415,62 @@ const TripMap = ({
       bgColor = point.type === 'transport-from' ? '#f97316' : '#3b82f6';
     }
 
-    el.innerHTML = `
-      <div class="map-marker" style="
-        width: ${isMain ? '40px' : '36px'};
-        height: ${isMain ? '40px' : '36px'};
-        background: ${bgColor};
-        border: 3px solid white;
-        border-radius: 50%;
-        cursor: pointer;
-        box-shadow: 0 2px 10px rgba(0,0,0,0.3);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: ${isMain ? '16px' : '12px'};
-        transition: all 0.2s ease;
-        ${isSelected ? 'transform: scale(1.2);' : ''}
-      ">
-        ${content}
-      </div>
-      <div class="marker-tooltip" style="
-        position: absolute;
-        bottom: 100%;
-        left: 50%;
-        transform: translateX(-50%);
-        background: white;
-        padding: 6px 10px;
-        border-radius: 6px;
-        font-size: 12px;
-        font-weight: 500;
-        white-space: nowrap;
-        box-shadow: 0 2px 8px rgba(0,0,0,0.15);
-        opacity: 0;
-        pointer-events: none;
-        transition: opacity 0.2s;
-        margin-bottom: 8px;
-        color: #1f2937;
-      ">
-        ${point.stepNumber ? `Step ${point.stepNumber}: ` : ''}${point.type === 'transport-from' ? 'From: ' : ''}${point.type === 'transport-to' ? 'To: ' : ''}${point.name}
-      </div>
+    // Built with DOM nodes and textContent, never innerHTML: the tooltip
+    // shows user-entered names (activity, lodging, places), and those would
+    // otherwise be parsed as markup — including on the public share page.
+    const markerEl = document.createElement('div');
+    markerEl.className = 'map-marker';
+    markerEl.style.cssText = `
+      width: ${isMain ? '40px' : '36px'};
+      height: ${isMain ? '40px' : '36px'};
+      background: ${bgColor};
+      border: 3px solid white;
+      border-radius: 50%;
+      cursor: pointer;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.3);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: ${isMain ? '16px' : '12px'};
+      transition: all 0.2s ease;
+      ${isSelected ? 'transform: scale(1.2);' : ''}
     `;
+    if (isStepNumber) {
+      const stepEl = document.createElement('span');
+      stepEl.style.cssText = 'color: white; font-weight: 600; font-size: 14px;';
+      stepEl.textContent = content;
+      markerEl.appendChild(stepEl);
+    } else {
+      markerEl.textContent = content;
+    }
+
+    const tooltipEl = document.createElement('div');
+    tooltipEl.className = 'marker-tooltip';
+    tooltipEl.style.cssText = `
+      position: absolute;
+      bottom: 100%;
+      left: 50%;
+      transform: translateX(-50%);
+      background: white;
+      padding: 6px 10px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 500;
+      white-space: nowrap;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s;
+      margin-bottom: 8px;
+      color: #1f2937;
+    `;
+    tooltipEl.textContent =
+      `${point.stepNumber ? `Step ${point.stepNumber}: ` : ''}` +
+      `${point.type === 'transport-from' ? 'From: ' : ''}` +
+      `${point.type === 'transport-to' ? 'To: ' : ''}` +
+      `${point.name ?? ''}`;
+
+    el.append(markerEl, tooltipEl);
 
     // Hover effects
     el.addEventListener('mouseenter', () => {
@@ -776,6 +806,9 @@ const TripMap = ({
       map.current.setStyle(`mapbox://styles/mapbox/${newStyle}-v12`);
       map.current.once('style.load', () => {
         setIsLoaded(true);
+        // A new style drops the route lines (they are layers of the old
+        // style): bump the tick so the marker/route effect draws them again
+        setStyleReadyTick((t) => t + 1);
       });
     }
   };

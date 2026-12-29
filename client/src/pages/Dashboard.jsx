@@ -9,6 +9,7 @@ import Button from '../components/ui/Button';
 import StatusBadge from '../components/ui/StatusBadge';
 import { tripAPI } from '../services/api';
 import dayjs from 'dayjs';
+import { getTripStatus as tripStatus, daysUntil as daysUntilDate, formatDate } from '../utils/dateUtils';
 import relativeTime from 'dayjs/plugin/relativeTime';
 import { getImageUrl, getFallbackImageUrl } from '../utils/imageUtils';
 import { useTranslation } from 'react-i18next';
@@ -25,7 +26,7 @@ const FeaturedTripCard = ({ trip, type = 'active' }) => {
   if (!trip) return null;
 
   const nights = dayjs(trip.end_date).diff(dayjs(trip.start_date), 'day');
-  const daysUntil = dayjs(trip.start_date).diff(dayjs(), 'day');
+  const daysUntil = daysUntilDate(trip.start_date);
 
   return (
     <Link to={`/trips/${trip.id}`} className="block group">
@@ -81,7 +82,7 @@ const FeaturedTripCard = ({ trip, type = 'active' }) => {
             )}
             <div className="flex items-center gap-1.5">
               <Calendar className="w-4 h-4" />
-              <span>{dayjs(trip.start_date).format('MMM D')} - {dayjs(trip.end_date).format('MMM D')}</span>
+              <span>{formatDate(trip.start_date, 'MMM D')} - {formatDate(trip.end_date, 'MMM D')}</span>
             </div>
             <div className="flex items-center gap-1.5">
               <Clock className="w-4 h-4" />
@@ -123,15 +124,7 @@ const FeaturedTripCard = ({ trip, type = 'active' }) => {
 
 // Small trip card
 const SmallTripCard = ({ trip }) => {
-  const getTripStatus = () => {
-    const now = dayjs();
-    const start = dayjs(trip.start_date);
-    const end = dayjs(trip.end_date);
-    
-    if (now.isBefore(start)) return 'upcoming';
-    if (now.isAfter(end)) return 'completed';
-    return 'active';
-  };
+  const getTripStatus = () => tripStatus(trip);
 
   return (
     <Link to={`/trips/${trip.id}`} className="group">
@@ -151,7 +144,7 @@ const SmallTripCard = ({ trip }) => {
             {trip.name}
           </h3>
           <p className="text-sm text-gray-500 dark:text-gray-400">
-            {dayjs(trip.start_date).format('MMM D')} - {dayjs(trip.end_date).format('MMM D')}
+            {formatDate(trip.start_date, 'MMM D')} - {formatDate(trip.end_date, 'MMM D')}
           </p>
         </div>
 
@@ -211,14 +204,10 @@ const Dashboard = () => {
 
   // Categorize trips
   const now = dayjs();
-  const activeTrip = trips.find(t => {
-    const start = dayjs(t.start_date);
-    const end = dayjs(t.end_date).endOf('day');
-    return now.isAfter(start) && now.isBefore(end);
-  });
+  const activeTrip = trips.find(t => tripStatus(t, now) === 'active');
 
   const upcomingTrips = trips
-    .filter(t => dayjs(t.start_date).isAfter(now))
+    .filter(t => tripStatus(t, now) === 'upcoming')
     .sort((a, b) => dayjs(a.start_date).diff(dayjs(b.start_date)));
 
   const nextUpcomingTrip = upcomingTrips[0];

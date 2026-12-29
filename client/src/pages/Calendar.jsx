@@ -10,6 +10,7 @@ import Button from '../components/ui/Button';
 import { tripAPI } from '../services/api';
 import toast from 'react-hot-toast';
 import dayjs from 'dayjs';
+import { getTripStatus, formatDate } from '../utils/dateUtils';
 import { useTranslation } from 'react-i18next';
 import useOnlineStore from '../stores/onlineStore';
 import { getAllOfflineTrips } from '../utils/offlineStorage';
@@ -295,7 +296,7 @@ const Calendar = () => {
           }}
         >
           <div className="flex flex-col items-center w-12 flex-shrink-0">
-            <span className="text-xs text-gray-500 uppercase">{dayjs(date).format('ddd')}</span>
+            <span className="text-xs text-gray-500 uppercase">{formatDate(date, 'ddd')}</span>
             <span className={`text-xl font-bold ${isToday ? 'text-blue-600 dark:text-blue-400' : 'text-gray-900 dark:text-white'}`}>{day}</span>
           </div>
 
@@ -388,7 +389,7 @@ const Calendar = () => {
                 <ChevronLeft className="h-5 w-5 text-gray-600 dark:text-gray-400" />
               </button>
               <h2 className="text-lg font-semibold mx-4 transition-all">
-                {dayjs(currentDate).format('MMMM YYYY')}
+                {formatDate(currentDate, 'MMMM YYYY')}
               </h2>
               <button
                 onClick={handleNextMonth}
@@ -489,8 +490,8 @@ const Calendar = () => {
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {trips
-                .filter(trip => new Date(trip.start_date) > new Date())
-                .sort((a, b) => new Date(a.start_date) - new Date(b.start_date))
+                .filter(trip => getTripStatus(trip) === 'upcoming')
+                .sort((a, b) => String(a.start_date).localeCompare(String(b.start_date)))
                 .slice(0, 3)
                 .map(trip => (
                   <Card key={trip.id} className="cursor-pointer hover:shadow-md transition-all" onClick={() => navigate(`/trips/${trip.id}`)}>
@@ -499,7 +500,7 @@ const Calendar = () => {
                       <div className="flex items-center text-gray-500 dark:text-gray-400 mb-3">
                         <CalendarIcon className="h-4 w-4 mr-1" />
                         <span className="text-sm">
-                          {dayjs(trip.start_date).format('MMM D')} - {dayjs(trip.end_date).format('MMM D, YYYY')}
+                          {formatDate(trip.start_date, 'MMM D')} - {formatDate(trip.end_date, 'MMM D, YYYY')}
                         </span>
                       </div>
 
@@ -529,7 +530,7 @@ const Calendar = () => {
                   </Card>
                 ))}
 
-              {trips.filter(trip => new Date(trip.start_date) > new Date()).length === 0 && (
+              {trips.filter(trip => getTripStatus(trip) === 'upcoming').length === 0 && (
                 <div className="col-span-full text-center p-6 bg-white dark:bg-gray-800 rounded-lg">
                   <CalendarIcon className="h-12 w-12 text-gray-400 mx-auto mb-4" />
                   <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-2">

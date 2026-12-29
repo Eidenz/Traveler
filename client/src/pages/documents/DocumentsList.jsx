@@ -130,7 +130,9 @@ const DocumentsList = ({ tripId, trip }) => {
     // Upload State
     const fileInputRef = useRef(null);
     const [uploadFile, setUploadFile] = useState(null);
-    const [isPersonal, setIsPersonal] = useState(false);
+    // Shared documents need an editing role; anyone can keep personal ones
+    const canEditShared = ['owner', 'editor'].includes(trip?.role);
+    const [isPersonal, setIsPersonal] = useState(!canEditShared);
     const [quota, setQuota] = useState(null);
 
     // Link Document State
@@ -215,7 +217,7 @@ const DocumentsList = ({ tripId, trip }) => {
             await documentAPI.uploadDocument(formData);
             toast.success(t('documents.uploadSuccess', 'Document uploaded successfully'));
             setUploadFile(null);
-            setIsPersonal(false);
+            setIsPersonal(!canEditShared);
             fetchDocuments();
         } catch (error) {
             console.error('Upload error:', error);
@@ -253,7 +255,7 @@ const DocumentsList = ({ tripId, trip }) => {
             setShowLinkForm(false);
             setLinkUrl('');
             setLinkTitle('');
-            setIsPersonal(false);
+            setIsPersonal(!canEditShared);
             fetchDocuments();
         } catch (error) {
             console.error('Create link error:', error);
@@ -389,15 +391,19 @@ const DocumentsList = ({ tripId, trip }) => {
                         )}
 
                         {/* Only allow linking if it is unlinked OR allows moving. Currently focusing on unlinked. */}
-                        {isUnlinked && (
+                        {isUnlinked && (canEditShared || !!doc.is_personal) && (
                             <button onClick={() => openLinkModal(doc)} className="p-1.5 hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded text-blue-500" title="Link to item">
                                 <LinkIcon className="w-4 h-4" />
                             </button>
                         )}
 
-                        <button onClick={() => handleDelete(doc.id)} className="p-1.5 hover:bg-red-50 dark:hover:bg-red-900/20 rounded text-red-500" title="Delete">
-                            <Trash2 className="w-4 h-4" />
-                        </button>
+                        {/* Shared documents: editors. Personal ones are only ever
+                            listed for their owner. */}
+                        {(canEditShared || !!doc.is_personal) && (
+                            <button onClick={() => handleDelete(doc.id)} className="p-1.5 hover:bg-red-50 dark:hover:bg-red-900/20 rounded text-red-500" title="Delete">
+                                <Trash2 className="w-4 h-4" />
+                            </button>
+                        )}
                     </div>
                 </div>
             </div>
@@ -581,7 +587,8 @@ const DocumentsList = ({ tripId, trip }) => {
                             />
                             <div className="flex items-center gap-3 justify-end">
                                 <button
-                                    onClick={() => setIsPersonal(!isPersonal)}
+                                    onClick={() => canEditShared && setIsPersonal(!isPersonal)}
+                                    disabled={!canEditShared}
                                     className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${isPersonal
                                         ? 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300'
                                         : 'bg-gray-200 text-gray-600 dark:bg-gray-700 dark:text-gray-300'
@@ -592,7 +599,7 @@ const DocumentsList = ({ tripId, trip }) => {
                                 </button>
                                 <div className="h-4 w-px bg-gray-300 dark:bg-gray-600" />
                                 <button
-                                    onClick={() => { setShowLinkForm(false); setLinkUrl(''); setLinkTitle(''); setIsPersonal(false); }}
+                                    onClick={() => { setShowLinkForm(false); setLinkUrl(''); setLinkTitle(''); setIsPersonal(!canEditShared); }}
                                     className="text-gray-500 hover:text-gray-700 dark:hover:text-gray-300 px-2"
                                 >
                                     {t('common.cancel', 'Cancel')}
@@ -619,7 +626,8 @@ const DocumentsList = ({ tripId, trip }) => {
                             </div>
                             <div className="flex items-center gap-3">
                                 <button
-                                    onClick={() => setIsPersonal(!isPersonal)}
+                                    onClick={() => canEditShared && setIsPersonal(!isPersonal)}
+                                    disabled={!canEditShared}
                                     className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${isPersonal
                                         ? 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300'
                                         : 'bg-gray-200 text-gray-600 dark:bg-gray-700 dark:text-gray-300'

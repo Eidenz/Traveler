@@ -1,5 +1,6 @@
 // client/src/components/trips/TripPanelHeader.jsx
 import React from 'react';
+import { formatDate } from '../../utils/dateUtils';
 import { Share2, Edit, Wifi, WifiOff, Download, Wallet, Lightbulb, Camera, Sparkles, Archive, ArchiveRestore } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -67,8 +68,8 @@ const TripPanelHeader = ({
   // Format date range
   const formatDateRange = () => {
     if (!trip?.start_date) return '';
-    const start = dayjs(trip.start_date).format('MMM D');
-    const end = effectiveEnd ? dayjs(effectiveEnd).format('MMM D') : '';
+    const start = formatDate(trip.start_date, 'MMM D');
+    const end = effectiveEnd ? formatDate(effectiveEnd, 'MMM D') : '';
     return end ? `${start} - ${end}` : start;
   };
 

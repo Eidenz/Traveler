@@ -1,7 +1,9 @@
 // client/src/components/trips/ShareModal.jsx
 import React, { useState, useEffect } from 'react';
+import { formatDate } from '../../utils/dateUtils';
 import { Globe, Link2, X, UserMinus, Crown, ChevronDown, Copy, Trash2, ExternalLink, Lightbulb, CalendarClock, LogOut } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { isNative, getBackendUrl } from '../../utils/platform';
 import dayjs from 'dayjs';
 import toast from 'react-hot-toast';
 
@@ -51,7 +53,7 @@ const ShareModal = ({ isOpen, onClose, trip, members, tripId, onUpdate, currentU
             setIsSavingEndDate(true);
             const res = await tripAPI.setMyEndDate(tripId, value || null);
             toast.success(res.data.end_date
-                ? t('sharing.endDateSet', 'Your last day is set to {{date}}', { date: dayjs(res.data.end_date).format('MMM D') })
+                ? t('sharing.endDateSet', 'Your last day is set to {{date}}', { date: formatDate(res.data.end_date, 'MMM D') })
                 : t('sharing.endDateCleared', 'You now stay for the whole trip'));
             onUpdate?.();
         } catch (error) {
@@ -96,8 +98,11 @@ const ShareModal = ({ isOpen, onClose, trip, members, tripId, onUpdate, currentU
         }
     };
 
-    // Handle removing a member
+    // Handle removing a member. Asks first: it is one small icon, and it
+    // also takes the person off every item they were listed on.
     const handleRemoveMember = async (userId) => {
+        const name = members.find(m => m.id === userId)?.name || '';
+        if (!window.confirm(t('sharing.removeConfirm', 'Remove {{name}} from this trip?', { name }))) return;
         try {
             setRemovingMemberId(userId);
             await tripAPI.removeTripMember(tripId, userId);
@@ -107,6 +112,38 @@ const ShareModal = ({ isOpen, onClose, trip, members, tripId, onUpdate, currentU
             toast.error(error.response?.data?.message || t('errors.deleteFailed'));
         } finally {
             setRemovingMemberId(null);
+        }
+    };
+
+    // Hand the trip over to another member (owner only)
+    const handleMakeOwner = async (userId) => {
+        const name = members.find(m => m.id === userId)?.name || '';
+        if (!window.confirm(t('sharing.makeOwnerConfirm', 'Make {{name}} the owner of this trip? You will stay on it as an editor, and only the new owner will be able to manage members or delete it.', { name }))) return;
+        try {
+            setUpdatingMemberId(userId);
+            await tripAPI.transferOwnership(tripId, userId);
+            toast.success(t('sharing.ownerChanged', '{{name}} now owns this trip', { name }));
+            onUpdate?.();
+        } catch (error) {
+            toast.error(error.response?.data?.message || t('errors.saveFailed'));
+        } finally {
+            setUpdatingMemberId(null);
+        }
+    };
+
+    // Leave the trip yourself (anyone but the owner)
+    const [isLeaving, setIsLeaving] = useState(false);
+    const handleLeaveTrip = async () => {
+        if (!window.confirm(t('sharing.leaveConfirm', 'Leave this trip? You will lose access to it until someone shares it with you again.'))) return;
+        try {
+            setIsLeaving(true);
+            await tripAPI.leaveTrip(tripId);
+            toast.success(t('sharing.leftTrip', 'You left the trip'));
+            // Out of the trip's pages: they would only answer "access denied"
+            window.location.assign('/trips');
+        } catch (error) {
+            toast.error(error.response?.data?.message || t('errors.saveFailed'));
+            setIsLeaving(false);
         }
     };
 
@@ -158,17 +195,27 @@ const ShareModal = ({ isOpen, onClose, trip, members, tripId, onUpdate, currentU
         }
     };
 
+    // The address other people can open. In the Android app the page's own
+    // origin is the app's internal https://localhost, which is a dead link
+    // for anyone else — use the server's public address there.
+    const publicOrigin = (isNative() && getBackendUrl()) || window.location.origin;
+    const publicLink = `${publicOrigin}/trip/public/${publicShareToken}`;
+
     // Copy public link to clipboard
-    const handleCopyPublicLink = () => {
-        const publicLink = `${window.location.origin}/trip/public/${publicShareToken}`;
-        navigator.clipboard.writeText(publicLink);
-        toast.success(t('sharing.linkCopied', 'Link copied!'));
+    const handleCopyPublicLink = async () => {
+        try {
+            await navigator.clipboard.writeText(publicLink);
+            toast.success(t('sharing.linkCopied', 'Link copied!'));
+        } catch {
+            // No clipboard access (plain-http page, denied permission): the
+            // link is in the field next to the button, selectable by hand
+            toast.error(t('sharing.linkCopyFailed', 'Could not copy — select the link and copy it manually'));
+        }
     };
 
     // Open public link in new tab
     const handleOpenPublicLink = () => {
-        const publicLink = `${window.location.origin}/trip/public/${publicShareToken}`;
-        window.open(publicLink, '_blank');
+        window.open(publicLink, '_blank', 'noopener,noreferrer');
     };
 
     return (
@@ -230,7 +277,7 @@ const ShareModal = ({ isOpen, onClose, trip, members, tripId, onUpdate, currentU
                             <div className="flex gap-2">
                                 <input
                                     type="text"
-                                    value={`${window.location.origin}/trip/public/${publicShareToken}`}
+                                    value={publicLink}
                                     readOnly
                                     className="flex-1 px-4 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-700 text-gray-500 text-sm font-mono"
                                 />
@@ -364,7 +411,7 @@ const ShareModal = ({ isOpen, onClose, trip, members, tripId, onUpdate, currentU
                                             {member.end_date && (
                                                 <p className="text-xs text-amber-600 dark:text-amber-400 flex items-center gap-1 mt-0.5">
                                                     <LogOut className="w-3 h-3" />
-                                                    {t('sharing.leavesOn', 'Leaves {{date}}', { date: dayjs(member.end_date).format('MMM D') })}
+                                                    {t('sharing.leavesOn', 'Leaves {{date}}', { date: formatDate(member.end_date, 'MMM D') })}
                                                 </p>
                                             )}
                                         </div>
@@ -397,6 +444,17 @@ const ShareModal = ({ isOpen, onClose, trip, members, tripId, onUpdate, currentU
                                                         </div>
                                                     )}
                                                 </div>
+
+                                                {/* Hand the trip over */}
+                                                <button
+                                                    onClick={() => handleMakeOwner(member.id)}
+                                                    disabled={updatingMemberId === member.id}
+                                                    className="p-1.5 text-gray-400 hover:text-accent hover:bg-accent/10 rounded-lg transition-colors"
+                                                    title={t('sharing.makeOwner', 'Make owner')}
+                                                    aria-label={t('sharing.makeOwner', 'Make owner')}
+                                                >
+                                                    <Crown className="w-4 h-4" />
+                                                </button>
 
                                                 {/* Remove button */}
                                                 <button
@@ -468,6 +526,21 @@ const ShareModal = ({ isOpen, onClose, trip, members, tripId, onUpdate, currentU
                                 <div className="w-4 h-4 border-2 border-accent border-t-transparent rounded-full animate-spin" />
                             )}
                         </div>
+                    </div>
+                )}
+
+                {/* Leave the trip — everyone but the owner */}
+                {me && !isOwner && (
+                    <div className="border-t border-gray-200 dark:border-gray-700 pt-6">
+                        <button
+                            type="button"
+                            onClick={handleLeaveTrip}
+                            disabled={isLeaving}
+                            className="inline-flex items-center gap-2 px-3 py-2 rounded-xl text-sm font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors disabled:opacity-50"
+                        >
+                            <LogOut className="w-4 h-4" />
+                            {t('sharing.leaveTrip', 'Leave this trip')}
+                        </button>
                     </div>
                 )}
             </div>

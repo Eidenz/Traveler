@@ -1,10 +1,10 @@
 import React, { useState, useEffect } from 'react';
+import { formatDate } from '../../utils/dateUtils';
 import { Link, useParams, useNavigate } from 'react-router-dom';
 import { Calendar, Map, ArrowRight, FileText, Plus } from 'lucide-react';
 import Button from '../../components/ui/Button';
 import { tripAPI } from '../../services/api';
 import toast from 'react-hot-toast';
-import dayjs from 'dayjs';
 import { useTranslation } from 'react-i18next';
 import { getImageUrl, getFallbackImageUrl } from '../../utils/imageUtils';
 import DocumentsList from './DocumentsList';
@@ -15,6 +15,9 @@ const DocumentDashboard = () => {
     const navigate = useNavigate();
 
     const [trips, setTrips] = useState([]);
+    // Every trip, archived ones included: an archived trip is left out of the
+    // picker but still opens when its link is followed
+    const [allTrips, setAllTrips] = useState([]);
     const [selectedTrip, setSelectedTrip] = useState(null);
     const [loading, setLoading] = useState(true);
 
@@ -25,8 +28,8 @@ const DocumentDashboard = () => {
 
     // Handle URL-based trip selection
     useEffect(() => {
-        if (urlTripId && trips.length > 0) {
-            const trip = trips.find(t => t.id === urlTripId);
+        if (urlTripId && !loading) {
+            const trip = allTrips.find(t => t.id === urlTripId);
             if (trip) {
                 setSelectedTrip(trip);
             } else {
@@ -34,17 +37,23 @@ const DocumentDashboard = () => {
                 navigate('/documents');
             }
         }
-    }, [urlTripId, trips, navigate, t]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [urlTripId, allTrips, loading]);
 
     const fetchTrips = async () => {
         try {
             const response = await tripAPI.getUserTrips();
             if (response.data.trips) {
-                setTrips(response.data.trips.filter(t => !t.archived_at));
-                // Auto-select if only one trip and no URL param
-                if (response.data.trips.length === 1 && !urlTripId) {
-                    setSelectedTrip(response.data.trips[0]);
-                    navigate(`/documents/${response.data.trips[0].id}`, { replace: true });
+                const active = response.data.trips.filter(t => !t.archived_at);
+                setAllTrips(response.data.trips);
+                setTrips(active);
+                // Auto-select if only one trip and no URL param. Counted over
+                // the trips actually offered (not the archived ones too):
+                // with one current trip and one archived, neither this nor
+                // the picker used to apply and the page spun for ever.
+                if (active.length === 1 && !urlTripId) {
+                    setSelectedTrip(active[0]);
+                    navigate(`/documents/${active[0].id}`, { replace: true });
                 }
             }
         } catch (error) {
@@ -70,7 +79,7 @@ const DocumentDashboard = () => {
     }
 
     // No trips state
-    if (!trips.length) {
+    if (!trips.length && !selectedTrip && !urlTripId) {
         return (
             <div className="h-full flex items-center justify-center p-4 page-transition">
                 <div className="text-center max-w-md">
@@ -94,7 +103,7 @@ const DocumentDashboard = () => {
     }
 
     // Trip selection state (when no URL param and multiple trips)
-    if (!selectedTrip && !urlTripId && trips.length > 1) {
+    if (!selectedTrip && !urlTripId) {
         return (
             <div className="h-full overflow-y-auto custom-scrollbar page-transition">
                 <div className="max-w-5xl mx-auto px-4 sm:px-6 py-8">
@@ -132,7 +141,7 @@ const DocumentDashboard = () => {
                                         <h2 className="text-lg font-display font-semibold text-white">{trip.name}</h2>
                                         <div className="flex items-center text-white/80 text-sm mt-1">
                                             <Calendar className="w-4 h-4 mr-1.5" />
-                                            {dayjs(trip.start_date).format('MMM D')} - {dayjs(trip.end_date).format('MMM D')}
+                                            {formatDate(trip.start_date, 'MMM D')} - {formatDate(trip.end_date, 'MMM D')}
                                         </div>
                                     </div>
                                 </div>

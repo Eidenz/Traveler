@@ -11,6 +11,7 @@ import StatusBadge from '../../components/ui/StatusBadge';
 import { tripAPI } from '../../services/api';
 import toast from 'react-hot-toast';
 import dayjs from 'dayjs';
+import { getTripStatus as tripStatus, formatDate as displayDate } from '../../utils/dateUtils';
 import { getImageUrl, getFallbackImageUrl } from '../../utils/imageUtils';
 import { useTranslation } from 'react-i18next';
 import useOnlineStore from '../../stores/onlineStore';
@@ -20,15 +21,7 @@ const TripCard = ({ trip, isOfflineMode, isOfflineAvailable, onDelete, onEdit })
   const { t } = useTranslation();
 
   // Get trip status
-  const getTripStatus = () => {
-    const now = dayjs();
-    const start = dayjs(trip.start_date);
-    const end = dayjs(trip.end_date);
-    
-    if (now.isBefore(start)) return 'upcoming';
-    if (now.isAfter(end)) return 'completed';
-    return 'active';
-  };
+  const getTripStatus = () => tripStatus(trip);
 
   // Calculate duration
   const getDuration = () => {
@@ -40,7 +33,7 @@ const TripCard = ({ trip, isOfflineMode, isOfflineAvailable, onDelete, onEdit })
   const formatDate = () => {
     const start = dayjs(trip.start_date);
     const end = dayjs(trip.end_date);
-    return `${start.format('MMM D')} - ${end.format('MMM D, YYYY')}`;
+    return `${displayDate(start, 'MMM D')} - ${displayDate(end, 'MMM D, YYYY')}`;
   };
 
   const status = getTripStatus();
@@ -190,7 +183,7 @@ const MyTrips = () => {
   const [isOfflineMode, setIsOfflineMode] = useState(false);
   const [offlineTrips, setOfflineTrips] = useState([]);
   const onlineStatus = useOnlineStore((s) => s.isOnline);
-  const [filter, setFilter] = useState('all'); // all, upcoming, active, past
+  const [filter, setFilter] = useState('all'); // all, upcoming, active, past, archived
   const { t } = useTranslation();
   const [searchParams] = useSearchParams();
   
@@ -200,6 +193,9 @@ const MyTrips = () => {
   useEffect(() => {
     const search = searchParams.get('search');
     if (search) setSearchTerm(search);
+    // e.g. the dashboard's "see all upcoming" link: /trips?filter=upcoming
+    const requested = searchParams.get('filter');
+    if (['all', 'active', 'upcoming', 'past', 'archived'].includes(requested)) setFilter(requested);
   }, [searchParams]);
 
   // Fetch trips based on online status
@@ -217,6 +213,9 @@ const MyTrips = () => {
       setLoading(true);
       const response = await tripAPI.getUserTrips();
       setTrips(response.data.trips || []);
+      // Back on live data: leave the read-only offline view a failed request
+      // (or a spell without signal) had switched this page to
+      setIsOfflineMode(false);
       fetchOfflineTrips(false);
     } catch (error) {
       console.error('Error fetching trips:', error);
@@ -291,16 +290,8 @@ const MyTrips = () => {
     } else {
       filtered = trips.filter(trip => !trip.archived_at);
       if (filter !== 'all') {
-        const now = dayjs();
-        filtered = filtered.filter(trip => {
-          const start = dayjs(trip.start_date);
-          const end = dayjs(trip.end_date);
-
-          if (filter === 'upcoming') return now.isBefore(start);
-          if (filter === 'active') return now.isAfter(start) && now.isBefore(end);
-          if (filter === 'past') return now.isAfter(end);
-          return true;
-        });
+        const wanted = filter === 'past' ? 'completed' : filter;
+        filtered = filtered.filter(trip => tripStatus(trip) === wanted);
       }
     }
     
@@ -319,12 +310,23 @@ const MyTrips = () => {
 
   // Group trips by status for display
   const groupedTrips = {
-    active: filteredTrips.filter(t => {
-      const now = dayjs();
-      return now.isAfter(dayjs(t.start_date)) && now.isBefore(dayjs(t.end_date));
-    }),
-    upcoming: filteredTrips.filter(t => dayjs().isBefore(dayjs(t.start_date))),
-    past: filteredTrips.filter(t => dayjs().isAfter(dayjs(t.end_date))),
+    active: filteredTrips.filter(t => tripStatus(t) === 'active'),
+    upcoming: filteredTrips.filter(t => tripStatus(t) === 'upcoming'),
+    past: filteredTrips.filter(t => tripStatus(t) === 'completed'),
+  };
+
+  // Numbers on the filter pills: counted over every (non-archived, searched)
+  // trip, not over the currently selected pill's subset — otherwise picking
+  // one pill zeroes all the others.
+  const matchesSearch = (trip) => !searchTerm ||
+    trip.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    trip.location?.toLowerCase().includes(searchTerm.toLowerCase());
+  const countable = trips.filter(trip => !trip.archived_at && matchesSearch(trip));
+  const pillCounts = {
+    active: countable.filter(t => tripStatus(t) === 'active').length,
+    upcoming: countable.filter(t => tripStatus(t) === 'upcoming').length,
+    past: countable.filter(t => tripStatus(t) === 'completed').length,
+    archived: trips.filter(trip => trip.archived_at && matchesSearch(trip)).length,
   };
 
   return (
@@ -377,10 +379,7 @@ const MyTrips = () => {
                 {f === 'archived' && t('trips.archived', 'Archived')}
                 {f !== 'all' && (
                   <span className="ml-1.5 opacity-60">
-                    {f === 'active' && groupedTrips.active.length}
-                    {f === 'upcoming' && groupedTrips.upcoming.length}
-                    {f === 'past' && groupedTrips.past.length}
-                    {f === 'archived' && trips.filter(t => t.archived_at).length}
+                    {pillCounts[f]}
                   </span>
                 )}
               </button>

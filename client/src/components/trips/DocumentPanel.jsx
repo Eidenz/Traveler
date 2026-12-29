@@ -32,7 +32,9 @@ const DocumentPanel = ({
     // Upload state
     const [showUploadForm, setShowUploadForm] = useState(false);
     const [uploadFile, setUploadFile] = useState(null);
-    const [isPersonalDocument, setIsPersonalDocument] = useState(false);
+    // Everyone on the trip can keep personal documents; shared ones need an
+    // editing role. Without it the choice is fixed to "personal".
+    const [isPersonalDocument, setIsPersonalDocument] = useState(!canEdit);
     const [isUploading, setIsUploading] = useState(false);
 
     // Link document state
@@ -93,7 +95,7 @@ const DocumentPanel = ({
 
             // Reset upload form
             setUploadFile(null);
-            setIsPersonalDocument(false);
+            setIsPersonalDocument(!canEdit);
             setShowUploadForm(false);
 
             // Refresh documents
@@ -132,7 +134,7 @@ const DocumentPanel = ({
     // Cancel upload
     const cancelUpload = () => {
         setUploadFile(null);
-        setIsPersonalDocument(false);
+        setIsPersonalDocument(!canEdit);
         setShowUploadForm(false);
         if (fileInputRef.current) {
             fileInputRef.current.value = '';
@@ -181,7 +183,7 @@ const DocumentPanel = ({
     const cancelLink = () => {
         setLinkUrl('');
         setLinkTitle('');
-        setIsPersonalDocument(false);
+        setIsPersonalDocument(!canEdit);
         setShowLinkForm(false);
     };
 
@@ -345,7 +347,9 @@ const DocumentPanel = ({
                                 </button>
                             </>
                         )}
-                        {canEdit && (
+                        {/* Shared documents: editors. Your own personal ones: you.
+                            Never offline — the delete could not reach the server. */}
+                        {(canEdit || isPersonal) && !isOfflineMode && (
                             <button
                                 onClick={(e) => {
                                     e.stopPropagation();
@@ -411,7 +415,7 @@ const DocumentPanel = ({
                     <span className="text-sm text-gray-500 dark:text-gray-400">
                         {documents.length} {documents.length === 1 ? t('documents.file', 'file') : t('documents.files', 'files')}
                     </span>
-                    {canEdit && !isOfflineMode && (
+                    {!isOfflineMode && (
                         <>
                             <input
                                 ref={fileInputRef}
@@ -473,8 +477,8 @@ const DocumentPanel = ({
                             className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white p-2.5 text-sm focus:ring-2 focus:ring-accent focus:border-accent outline-none"
                         />
 
-                        {/* Personal/Shared Toggle */}
-                        <div className="flex items-center gap-2 p-3 bg-gray-50 dark:bg-gray-900 rounded-lg">
+                        {/* Personal/Shared Toggle (editors only — see isPersonalDocument) */}
+                        <div className={`flex items-center gap-2 p-3 bg-gray-50 dark:bg-gray-900 rounded-lg ${canEdit ? '' : 'hidden'}`}>
                             <button
                                 type="button"
                                 onClick={() => setIsPersonalDocument(false)}
@@ -548,8 +552,8 @@ const DocumentPanel = ({
                             </button>
                         </div>
 
-                        {/* Personal/Shared Toggle */}
-                        <div className="flex items-center gap-2 p-3 bg-gray-50 dark:bg-gray-900 rounded-lg">
+                        {/* Personal/Shared Toggle (editors only — see isPersonalDocument) */}
+                        <div className={`flex items-center gap-2 p-3 bg-gray-50 dark:bg-gray-900 rounded-lg ${canEdit ? '' : 'hidden'}`}>
                             <button
                                 type="button"
                                 onClick={() => setIsPersonalDocument(false)}
@@ -644,7 +648,7 @@ const DocumentPanel = ({
                         <p className="text-gray-500 dark:text-gray-400 mb-4">
                             {t('documents.noDocuments', 'No documents attached')}
                         </p>
-                        {canEdit && !isOfflineMode && (
+                        {!isOfflineMode && (
                             <button
                                 onClick={() => fileInputRef.current?.click()}
                                 className="flex items-center gap-2 px-4 py-2 bg-accent text-white rounded-lg hover:bg-accent/90 transition-colors text-sm font-medium"

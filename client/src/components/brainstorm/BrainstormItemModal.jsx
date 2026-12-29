@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import Button from '../ui/Button';
 import { geocodeLocation } from '../../utils/geocoding';
+import { getImageUrl } from '../../utils/imageUtils';
 
 // Item type configuration
 const ITEM_TYPES = {
@@ -58,6 +59,12 @@ const BrainstormItemModal = ({
     const [content, setContent] = useState('');
     const [url, setUrl] = useState('');
     const [locationName, setLocationName] = useState('');
+    // Whether the user typed in the location field since the modal opened.
+    // Only then is the name geocoded: an item pinned by clicking the map has
+    // exact coordinates, and re-geocoding its (reverse-geocoded) name on every
+    // edit moved the pin to the middle of the town.
+    const locationEditedRef = useRef(false);
+    const geocodeRunRef = useRef(0);
     const [latitude, setLatitude] = useState(null);
     const [longitude, setLongitude] = useState(null);
     const [priority, setPriority] = useState(0);
@@ -70,6 +77,7 @@ const BrainstormItemModal = ({
     // Reset form when modal opens/closes
     useEffect(() => {
         if (isOpen) {
+            locationEditedRef.current = false;
             if (editingItem && !editingItem.prefill) {
                 // Editing existing item
                 setType(editingItem.type);
@@ -80,7 +88,8 @@ const BrainstormItemModal = ({
                 setLatitude(editingItem.latitude || null);
                 setLongitude(editingItem.longitude || null);
                 setPriority(editingItem.priority || 0);
-                setImagePreview(editingItem.image_path || null);
+                // Through getImageUrl: the raw /uploads path only resolves on the web
+                setImagePreview(editingItem.image_path ? getImageUrl(editingItem.image_path) : null);
                 setImageFile(null);
             } else if (editingItem?.prefill) {
                 // Prefilled data (e.g., from clipboard)
@@ -131,8 +140,15 @@ const BrainstormItemModal = ({
 
     // Geocode location name when it changes (debounced)
     useEffect(() => {
-        // Don't geocode if we already have coordinates and location name hasn't substantially changed
+        // Only when the user changed the text (see locationEditedRef)
+        if (!locationEditedRef.current) return;
+
         if (!locationName || locationName.length < 3) {
+            // Emptied: the pin goes with the name
+            if (!locationName) {
+                setLatitude(null);
+                setLongitude(null);
+            }
             return;
         }
 
@@ -142,10 +158,13 @@ const BrainstormItemModal = ({
             return;
         }
 
+        const run = ++geocodeRunRef.current;
         const debounceTimer = setTimeout(async () => {
             setIsGeocoding(true);
             try {
                 const coords = await geocodeLocation(locationName);
+                // A slower answer for an earlier text must not win
+                if (run !== geocodeRunRef.current) return;
                 if (coords) {
                     setLatitude(coords.lat);
                     setLongitude(coords.lng);
@@ -155,7 +174,7 @@ const BrainstormItemModal = ({
                     setLongitude(null);
                 }
             } finally {
-                setIsGeocoding(false);
+                if (run === geocodeRunRef.current) setIsGeocoding(false);
             }
         }, 800); // Debounce for 800ms
 
@@ -179,16 +198,24 @@ const BrainstormItemModal = ({
     const handleSave = async () => {
         setIsSaving(true);
         try {
+            // When editing, an emptied field is sent as '' so the server
+            // clears it (null values are left out of the request, which the
+            // server reads as "unchanged")
+            const isEdit = !!editingItem && !editingItem.prefill;
+            const blank = isEdit ? '' : null;
             const itemData = {
                 type,
-                title: title || null,
-                content: content || null,
-                url: url || null,
-                location_name: locationName || null,
+                title: title || blank,
+                content: content || blank,
+                url: url || blank,
+                location_name: locationName || blank,
                 latitude: latitude || null,
                 longitude: longitude || null,
                 priority: priority || 0,
             };
+            if (isEdit && !locationName) {
+                itemData.clear_location = 'true';
+            }
 
             if (imageFile) {
                 itemData.image = imageFile;
@@ -382,7 +409,7 @@ const BrainstormItemModal = ({
                                 <input
                                     type="text"
                                     value={locationName}
-                                    onChange={(e) => setLocationName(e.target.value)}
+                                    onChange={(e) => { locationEditedRef.current = true; setLocationName(e.target.value); }}
                                     placeholder={t('brainstorm.locationPlaceholder', 'e.g., Tokyo, Japan')}
                                     className="form-input pl-10 pr-10"
                                 />

@@ -34,6 +34,13 @@ const BrainstormMap = ({
     const mapRef = useRef(null);
     const markersRef = useRef([]); // Now stores { id, marker, element } objects
 
+    // The current version of every item, for marker clicks. A marker element
+    // is created once and reused, so the `item` its click handler captured is
+    // the one from creation time: opening that copy showed (and on save
+    // wrote back) values that had since been edited.
+    const latestItemsRef = useRef(items);
+    latestItemsRef.current = items;
+
     // Canvas selection focus: dim markers outside the selected set. Kept in
     // a ref so the marker-update effect can reapply after rebuilding elements.
     const applyFocusRef = useRef(() => {});
@@ -292,7 +299,7 @@ const BrainstormMap = ({
             // Click handler
             el.addEventListener('click', (e) => {
                 e.stopPropagation();
-                onItemClick(item);
+                onItemClick(latestItemsRef.current.find((i) => i.id === item.id) || item);
             });
 
             return el;

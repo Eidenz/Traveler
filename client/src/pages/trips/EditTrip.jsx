@@ -1,6 +1,7 @@
 // client/src/pages/trips/EditTrip.jsx
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
+import { toLocalDate, toDateString } from '../../utils/dateUtils';
 import { ArrowLeft, Calendar, MapPin, Upload, X, Image as ImageIcon } from 'lucide-react';
 import DatePicker from 'react-datepicker';
 import 'react-datepicker/dist/react-datepicker.css';
@@ -29,6 +30,7 @@ const EditTrip = () => {
   const [coverImage, setCoverImage] = useState(null);
   const [coverImagePreview, setCoverImagePreview] = useState(null);
   const [existingCoverImage, setExistingCoverImage] = useState(null);
+  const [removeCover, setRemoveCover] = useState(false);
   const [loading, setLoading] = useState(false);
   const [fetchLoading, setFetchLoading] = useState(true);
   const [errors, setErrors] = useState({});
@@ -47,8 +49,9 @@ const EditTrip = () => {
           description: trip.description || '',
           location: trip.location || '',
           photo_album_url: trip.photo_album_url || '',
-          start_date: new Date(trip.start_date),
-          end_date: new Date(trip.end_date),
+          // Local calendar days — see utils/dateUtils.js for why not new Date(str)
+          start_date: toLocalDate(trip.start_date) || new Date(),
+          end_date: toLocalDate(trip.end_date) || new Date(),
         });
         
         // Set existing cover image
@@ -110,6 +113,8 @@ const EditTrip = () => {
   const handleRemoveImage = () => {
     setCoverImage(null);
     setCoverImagePreview(null);
+    // Removing a cover that is already saved has to be told to the server
+    if (existingCoverImage) setRemoveCover(true);
     setExistingCoverImage(null);
   };
   
@@ -158,8 +163,8 @@ const EditTrip = () => {
         // Format dates for API
         const formattedData = {
           ...formData,
-          start_date: formData.start_date.toISOString().split('T')[0],
-          end_date: formData.end_date.toISOString().split('T')[0],
+          start_date: toDateString(formData.start_date),
+          end_date: toDateString(formData.end_date),
         };
         
         // Create FormData object for file upload
@@ -173,6 +178,8 @@ const EditTrip = () => {
         // Append cover image if exists
         if (coverImage) {
           tripFormData.append('cover_image', coverImage);
+        } else if (removeCover) {
+          tripFormData.append('remove_cover', 'true');
         }
         
         await tripAPI.updateTrip(tripId, tripFormData);
