@@ -6,6 +6,22 @@ const { db } = require('../db/database');
 const { validationResult } = require('express-validator');
 const { sendEmail } = require('../utils/emailService'); // Added
 const { normalizeEmail, findUserByEmail } = require('../utils/userLookup');
+const {
+  VERIFICATION_ENABLED, isEmailVerified, markEmailVerified, sendVerificationEmail, verifyEmailToken
+} = require('../utils/emailVerification');
+
+/**
+ * A user row as the client may see it: no password hash, no reset or
+ * confirmation tokens, and `email_verified` as a plain yes/no.
+ */
+const publicUser = (row) => {
+  const {
+    password, resetPasswordToken, resetPasswordExpires,
+    email_verification_token, email_verification_expires,
+    ...rest
+  } = row;
+  return { ...rest, email_verified: isEmailVerified(row) };
+};
 
 // Self-service sign-up can be closed on private instances (existing accounts
 // keep working; new people are then added by whoever runs the server, by
@@ -58,15 +74,23 @@ const register = async (req, res) => {
     const hashedPassword = await bcrypt.hash(password, salt);
 
     // Insert user into database
-    // Default receiveEmails is 1 (true) as set in the schema
-    const insert = db.prepare('INSERT INTO users (name, email, password) VALUES (?, ?, ?)');
-    const result = insert.run(name, email, hashedPassword);
+    // Default receiveEmails is 1 (true) as set in the schema.
+    // With email confirmation on, the address starts out unconfirmed and a
+    // link is emailed; without it (no outgoing mail) it counts as confirmed.
+    const insert = db.prepare('INSERT INTO users (name, email, password, email_verified_at) VALUES (?, ?, ?, ?)');
+    const result = insert.run(
+      name, email, hashedPassword,
+      VERIFICATION_ENABLED ? null : Math.floor(Date.now() / 1000)
+    );
 
     // Create JWT token
     const token = signSessionToken(result.lastInsertRowid);
 
     // Get user info including receiveEmails
-    const user = db.prepare('SELECT id, name, email, receiveEmails FROM users WHERE id = ?').get(result.lastInsertRowid);
+    const row = db.prepare('SELECT id, name, email, receiveEmails, email_verified_at FROM users WHERE id = ?').get(result.lastInsertRowid);
+    if (VERIFICATION_ENABLED) sendVerificationEmail(row);
+    const { email_verified_at, ...user } = row;
+    user.email_verified = isEmailVerified(row);
 
     return res.status(201).json({
       message: 'User registered successfully',
@@ -108,12 +132,10 @@ const login = async (req, res) => {
     const remember = req.body.remember_me === true || req.body.remember_me === 'true';
     const token = signSessionToken(user.id, { remember });
 
-    // Return user info without password or reset token info
-    const { password: pass, resetPasswordToken, resetPasswordExpires, ...userInfo } = user;
-
+    // Return user info without password or token fields
     return res.status(200).json({
       message: 'Login successful',
-      user: userInfo,
+      user: publicUser(user),
       token
     });
   } catch (error) {
@@ -127,10 +149,8 @@ const login = async (req, res) => {
  */
 const getCurrentUser = (req, res) => {
   try {
-    // Return user info without password or reset token info
-    const { password, resetPasswordToken, resetPasswordExpires, ...userInfo } = req.user;
     return res.status(200).json({
-      user: userInfo
+      user: req.user
     });
   } catch (error) {
     console.error('Get current user error:', error);
@@ -235,16 +255,16 @@ const resetPassword = async (req, res) => {
     db.prepare('UPDATE users SET password = ?, password_changed_at = ?, resetPasswordToken = NULL, resetPasswordExpires = NULL WHERE id = ?')
       .run(hashedPassword, changedAt, user.id);
 
+    // The reset link reached them by email: that also proves the address is theirs
+    markEmailVerified(user.id);
+
     // Optionally, log the user in or just send success message
     // Create JWT token
     const token = signSessionToken(user.id);
 
-     // Return user info without password or reset token info
-    const { password: pass, resetPasswordToken: rpt, resetPasswordExpires: rpe, ...userInfo } = user;
-
     return res.status(200).json({
       message: 'Password reset successfully.',
-      user: userInfo,
+      user: publicUser(db.prepare('SELECT * FROM users WHERE id = ?').get(user.id)),
       token: token // Send new token for immediate login
     });
 
@@ -273,11 +293,50 @@ const refreshToken = (req, res) => {
  * Public, static facts the sign-in pages need before anyone is logged in.
  */
 const getAuthConfig = (req, res) => {
-  return res.status(200).json({ registration_open: REGISTRATION_OPEN });
+  return res.status(200).json({
+    registration_open: REGISTRATION_OPEN,
+    email_verification: VERIFICATION_ENABLED,
+  });
+};
+
+/**
+ * Confirm an email address with the token from the emailed link. Public: the
+ * link is opened from a mail client, often in a browser with no session.
+ */
+const verifyEmail = (req, res) => {
+  try {
+    const user = verifyEmailToken(req.params.token);
+    if (!user) {
+      return res.status(400).json({ message: 'This confirmation link is invalid or has expired.' });
+    }
+    return res.status(200).json({ message: 'Email address confirmed.', email: user.email });
+  } catch (error) {
+    console.error('Verify email error:', error);
+    return res.status(500).json({ message: 'Server error' });
+  }
+};
+
+/**
+ * Send the signed-in user a new confirmation link.
+ */
+const resendVerification = (req, res) => {
+  try {
+    const user = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
+    if (isEmailVerified(user)) {
+      return res.status(200).json({ message: 'Your email address is already confirmed.', email_verified: true });
+    }
+    sendVerificationEmail(user);
+    return res.status(200).json({ message: 'Confirmation email sent.', email_verified: false });
+  } catch (error) {
+    console.error('Resend verification error:', error);
+    return res.status(500).json({ message: 'Server error' });
+  }
 };
 
 module.exports = {
   getAuthConfig,
+  verifyEmail,
+  resendVerification,
   register,
   login,
   getCurrentUser,

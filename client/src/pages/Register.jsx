@@ -77,8 +77,11 @@ const Register = () => {
     if (validateForm()) {
       try {
         const { confirmPassword: _confirmPassword, ...registerData } = formData;
-        await register(registerData);
+        const result = await register(registerData);
         toast.success(t('auth.registerSuccess'));
+        if (result?.user?.email_verified === false) {
+          toast(t('verifyEmail.checkInbox', 'We sent you an email to confirm your address'), { icon: '✉️', duration: 6000 });
+        }
         navigate('/dashboard');
       } catch {
         // Error handled by auth store

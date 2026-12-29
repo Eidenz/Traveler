@@ -91,7 +91,20 @@ const resetPasswordLimiter = rateLimit({
   message: { message: 'Too many attempts. Please request a new reset link.' },
 });
 
+/**
+ * Re-sending the confirmation email: each request sends mail to the signed-in
+ * user's own address, so a handful per hour is plenty.
+ */
+const verificationEmailLimiter = rateLimit({
+  ...baseOptions,
+  windowMs: 60 * 60 * 1000,
+  limit: 5,
+  keyGenerator: (req) => `verify:${req.user?.id ?? ipKeyGenerator(req.ip)}`,
+  message: { message: 'Too many confirmation emails requested. Please try again later.' },
+});
+
 module.exports = {
+  verificationEmailLimiter,
   authLimiter,
   loginLimiter,
   registerLimiter,

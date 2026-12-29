@@ -70,7 +70,7 @@ api.interceptors.response.use(
         // The sign-in pages handle their own errors, and a public share link
         // works without a session: a visitor whose old token was rejected
         // must keep seeing the shared trip, not be sent to the login page.
-        const stayPaths = ['/login', '/register', '/forgot-password', '/reset-password', '/trip/public'];
+        const stayPaths = ['/login', '/register', '/forgot-password', '/reset-password', '/trip/public', '/verify-email'];
         if (!stayPaths.some(path => here.startsWith(path))) {
           // `from` brings them back to where they were after signing in
           const from = encodeURIComponent(here + window.location.search);
@@ -114,6 +114,8 @@ export const authAPI = {
   refresh: () => api.post('/auth/refresh'),
   forgotPassword: (email) => api.post('/auth/forgot-password', { email }), // Added
   resetPassword: (token, passwordData) => api.post(`/auth/reset-password/${token}`, passwordData), // Added
+  verifyEmail: (token) => api.post(`/auth/verify-email/${token}`),
+  resendVerification: () => api.post('/auth/resend-verification'),
 };
 
 // API Key API

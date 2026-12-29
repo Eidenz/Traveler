@@ -76,6 +76,7 @@ To run the application, you must configure the following environment variables.
 | `CORS_ORIGINS` | Comma-separated origins allowed to call the API (the public URL, plus `capacitor://localhost,https://localhost` for the Android app) | localhost | In production |
 | `TRUST_PROXY` | Set to `1` when running behind a reverse proxy, so rate limits see each visitor's own address | off | Behind a proxy |
 | `ALLOW_REGISTRATION` | Set to `false` to close self-service sign-up (existing accounts keep working) | `true` | No |
+| `EMAIL_VERIFICATION` | New accounts must confirm their email address before trips can be shared with them. `on` / `off`; by default it is on whenever an SMTP host is configured | auto | No |
 | `JWT_EXPIRY` / `JWT_REMEMBER_EXPIRY` | Session lifetime, without and with "Remember me" | `3d` / `30d` | No |
 | `UPLOAD_QUOTA_MB` | Document storage per user per trip | `500` | No |
 | `UPLOAD_IMAGE_MAX_MB` | Largest cover, banner, avatar or board picture | `15` | No |

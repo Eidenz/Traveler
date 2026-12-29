@@ -61,7 +61,13 @@ const sendEmail = (to, subject, templateName, replacements) => {
     }
 
     const template = handlebars.compile(html);
-    const htmlToSend = template(replacements);
+    // Values every template may use. The logo has to be an absolute URL:
+    // a mail client has no page to resolve "/logo.png" against.
+    const htmlToSend = template({
+      appUrl: process.env.FRONTEND_URL,
+      logoUrl: `${process.env.FRONTEND_URL}/logo.png`,
+      ...replacements,
+    });
 
     const mailOptions = {
       from: EMAIL_FROM,

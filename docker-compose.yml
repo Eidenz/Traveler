@@ -32,6 +32,9 @@ services:
       # - TRUST_PROXY=1
       # Close self-service sign-up once your accounts exist:
       # - ALLOW_REGISTRATION=false
+      # New accounts confirm their address by email before they can be invited
+      # to trips. On by default when EMAIL_HOST is set; force with on / off:
+      # - EMAIL_VERIFICATION=on
       # Document storage per user per trip (MB) and largest picture upload (MB):
       # - UPLOAD_QUOTA_MB=500
       # - UPLOAD_IMAGE_MAX_MB=15

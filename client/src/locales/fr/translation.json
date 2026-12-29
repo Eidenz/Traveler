@@ -799,5 +799,17 @@
   },
   "map": {
     "loadFailed": "La carte n'a pas pu être chargée."
+  },
+  "verifyEmail": {
+    "confirmedTitle": "Adresse e-mail confirmée",
+    "confirmedMessage": "Merci. D'autres personnes peuvent maintenant partager leurs voyages avec vous.",
+    "failedTitle": "Ce lien ne fonctionne plus",
+    "failedMessage": "Il a expiré ou a déjà été utilisé. Connectez-vous et utilisez « Renvoyer l'e-mail » en haut de la page pour en obtenir un nouveau.",
+    "continue": "Continuer vers Traveler",
+    "sent": "E-mail de confirmation envoyé à {{email}}",
+    "sendFailed": "L'e-mail n'a pas pu être envoyé",
+    "banner": "Confirmez votre adresse e-mail : ouvrez le lien envoyé à {{email}}. D'ici là, personne ne peut partager de voyage avec vous.",
+    "resend": "Renvoyer l'e-mail",
+    "checkInbox": "Nous vous avons envoyé un e-mail pour confirmer votre adresse"
   }
 }

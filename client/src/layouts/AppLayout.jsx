@@ -2,6 +2,7 @@
 import React from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import Header from '../components/layout/Header';
+import EmailVerificationBanner from '../components/layout/EmailVerificationBanner';
 import IconSidebar from '../components/layout/IconSidebar';
 import MobileBottomNav from '../components/layout/MobileBottomNav';
 import { useSocketRouteWatcher } from '../contexts/SocketContext';
@@ -16,6 +17,9 @@ const AppLayout = () => {
     <div className="h-screen flex flex-col bg-gray-50 dark:bg-gray-900">
       {/* Header - always visible */}
       <Header />
+
+      {/* Shown only to accounts that still have to confirm their address */}
+      <EmailVerificationBanner />
 
       {/* Main content area */}
       <div className="flex-1 flex overflow-hidden">

@@ -12,6 +12,7 @@ const { attachParticipants } = require('../utils/itemParticipants');
 const { computeSettlement } = require('./budgetController');
 const { removeUserFromTrip, emitToTrip } = require('../utils/socketService');
 const { findUserByEmail } = require('../utils/userLookup');
+const { isEmailVerified } = require('../utils/emailVerification');
 
 // Helper function to get user details
 const getUserById = (userId) => {
@@ -637,6 +638,15 @@ const shareTrip = (req, res) => {
     // Cannot share with self
     if (userToShareWith.id === ownerId) {
       return res.status(400).json({ message: 'Cannot share trip with yourself.' });
+    }
+
+    // Only with an account that has confirmed its address: otherwise whoever
+    // registered that address first — not necessarily its owner — would
+    // receive the trip.
+    if (!isEmailVerified(db.prepare('SELECT email_verified_at FROM users WHERE id = ?').get(userToShareWith.id))) {
+      return res.status(400).json({
+        message: 'This person has not confirmed their email address yet. Ask them to open the confirmation email they received when signing up.'
+      });
     }
 
     // Check if trip exists

@@ -799,5 +799,17 @@
   },
   "map": {
     "loadFailed": "The map could not be loaded."
+  },
+  "verifyEmail": {
+    "confirmedTitle": "Email address confirmed",
+    "confirmedMessage": "Thank you. Other people can now share their trips with you.",
+    "failedTitle": "This link no longer works",
+    "failedMessage": "It has expired or was already used. Sign in and use \"Send the email again\" at the top of the page to get a new one.",
+    "continue": "Continue to Traveler",
+    "sent": "Confirmation email sent to {{email}}",
+    "sendFailed": "The email could not be sent",
+    "banner": "Confirm your email address: open the link we sent to {{email}}. Until then, nobody can share a trip with you.",
+    "resend": "Send the email again",
+    "checkInbox": "We sent you an email to confirm your address"
   }
 }

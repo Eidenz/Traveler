@@ -3,6 +3,8 @@ const express = require('express');
 const { body } = require('express-validator');
 const {
   getAuthConfig,
+  verifyEmail,
+  resendVerification,
   register,
   login,
   getCurrentUser,
@@ -16,7 +18,8 @@ const {
   loginLimiter,
   registerLimiter,
   forgotPasswordLimiter,
-  resetPasswordLimiter
+  resetPasswordLimiter,
+  verificationEmailLimiter
 } = require('../middleware/rateLimit');
 
 const router = express.Router();
@@ -57,6 +60,13 @@ router.get('/me', authenticate, getCurrentUser);
 // Exchange a valid session token for a fresh one (sliding session).
 // JWT-only: an API key must never be able to mint a session token.
 router.post('/refresh', authenticate, requireSessionAuth, refreshToken);
+
+// Confirm an email address (link from the confirmation email). Limited like
+// reset tokens: the token is the only secret.
+router.post('/verify-email/:token', resetPasswordLimiter, verifyEmail);
+
+// Ask for a new confirmation email (signed-in sessions only; each one sends mail)
+router.post('/resend-verification', authenticate, requireSessionAuth, verificationEmailLimiter, resendVerification);
 
 // Forgot password
 router.post(

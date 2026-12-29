@@ -35,6 +35,7 @@ import PublicTripView from './pages/trips/PublicTripView';
 
 // Not Found Page
 import NotFound from './pages/NotFound';
+import VerifyEmail from './pages/VerifyEmail';
 
 // Routes inside an error boundary that resets when the path changes
 const GuardedRoutes = ({ children }) => {
@@ -84,6 +85,7 @@ function App() {
         <Route path="/register" element={<Register />} />
         <Route path="/forgot-password" element={<ForgotPassword />} />
         <Route path="/reset-password/:token" element={<ResetPassword />} />
+        <Route path="/verify-email/:token" element={<VerifyEmail />} />
         <Route path="/trip/public/:token" element={
           <SocketProvider>
             <PublicTripView />

@@ -3,6 +3,7 @@ const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
 const { db } = require('../db/database');
 const { isValidTripId } = require('../utils/idGenerator');
+const { isEmailVerified } = require('../utils/emailVerification');
 
 const API_KEY_PREFIX = 'trv_';
 const READ_ONLY_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
@@ -77,16 +78,19 @@ const authenticate = (req, res, next) => {
     const { userId, iat } = decoded;
 
     // Check if user exists
-    const row = db.prepare('SELECT id, name, email, password_changed_at FROM users WHERE id = ?').get(userId);
+    const row = db.prepare('SELECT id, name, email, password_changed_at, email_verified_at FROM users WHERE id = ?').get(userId);
     if (!row) {
       return res.status(401).json({ message: 'User no longer exists' });
     }
 
     // Tokens issued before the last password change are revoked
-    const { password_changed_at, ...user } = row;
+    const { password_changed_at, email_verified_at, ...user } = row;
     if (password_changed_at && iat < password_changed_at) {
       return res.status(401).json({ message: 'Token expired' });
     }
+    // Whether the account has confirmed its address (always true when
+    // confirmation is not in use) — /auth/me hands this to the client
+    user.email_verified = isEmailVerified(row);
 
     // Add user to request object
     req.user = user;
