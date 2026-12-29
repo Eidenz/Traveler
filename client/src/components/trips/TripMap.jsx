@@ -866,8 +866,13 @@ const TripMap = ({
 
   return (
     <div className={`relative w-full h-full ${className}`}>
-      {/* Map container */}
-      <div ref={mapContainer} className="absolute inset-0" />
+      {/* Map container. Positioned with an inline style on purpose: Mapbox
+          adds its own class to this element (.mapboxgl-map { position:
+          relative }), and its stylesheet now loads after the app's, so a
+          utility class here loses to it — the container then has no height
+          and the map is invisible. Inline styles are not affected by
+          stylesheet order. */}
+      <div ref={mapContainer} style={{ position: 'absolute', inset: 0 }} />
 
       {/* Gradient overlay for left panel edge */}
       <div className="absolute inset-y-0 left-0 w-16 bg-gradient-to-r from-white/20 to-transparent pointer-events-none dark:from-gray-900/20" />

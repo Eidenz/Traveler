@@ -433,8 +433,10 @@ const BrainstormMap = ({
 
     return (
         <div className="relative w-full h-full">
-            {/* Map container */}
-            <div ref={mapContainerRef} className="absolute inset-0" />
+            {/* Map container — inline positioning, see TripMap.jsx: Mapbox's own
+                .mapboxgl-map { position: relative } would otherwise win over a
+                utility class and collapse the map to zero height */}
+            <div ref={mapContainerRef} style={{ position: 'absolute', inset: 0 }} />
 
             {/* Search bar */}
             <div className="absolute top-4 left-4 right-4 max-w-md">
