@@ -414,15 +414,28 @@ const getTripRecap = async (req, res) => {
       if (isValidCode(tripCode) && isValidCode(homeCode) && tripCode !== homeCode) {
         rate = (await getRate(tripCode, homeCode))?.rate ?? null;
       }
-      const toTrip = (amount, code) => {
+      // Into the trip currency from whatever an amount is in. Each foreign
+      // currency's rate is looked up once. An amount with no rate is left
+      // out and counted — it used to be added as it was, so a personal
+      // budget in euros next to a shared one in yen summed yen as euros.
+      const ratesIntoTrip = new Map();
+      let unconverted = 0;
+      const toTrip = async (amount, code) => {
         const c = code || tripCode;
         if (!c || !tripCode || c === tripCode) return amount;
-        if (rate && c === homeCode) return amount / rate;
-        return amount;
+        if (!ratesIntoTrip.has(c)) {
+          let found = null;
+          if (rate && c === homeCode) found = 1 / rate;
+          else if (isValidCode(c) && isValidCode(tripCode)) found = (await getRate(c, tripCode))?.rate ?? null;
+          ratesIntoTrip.set(c, found);
+        }
+        const into = ratesIntoTrip.get(c);
+        if (!into) { unconverted++; return 0; }
+        return amount * into;
       };
 
       let personalSpent = 0;
-      for (const e of pExpenses) personalSpent += toTrip(e.amount, e.currency_code);
+      for (const e of pExpenses) personalSpent += await toTrip(e.amount, e.currency_code);
 
       let sharesTotal = 0;
       if (sharedBudget) {
@@ -433,7 +446,7 @@ const getTripRecap = async (req, res) => {
           WHERE e.budget_id = ? AND e.paid_by IS NOT NULL AND s.user_id = ?
         `).all(sharedBudget.id, userId);
         for (const r of rows) {
-          if (r.parts > 0) sharesTotal += toTrip(r.amount / r.parts, sharedBudget.currency_code);
+          if (r.parts > 0) sharesTotal += await toTrip(r.amount / r.parts, sharedBudget.currency_code);
         }
       }
 
@@ -444,6 +457,8 @@ const getTripRecap = async (req, res) => {
           personal_spent: Math.round(personalSpent * 100) / 100,
           shares_total: Math.round(sharesTotal * 100) / 100,
           total: Math.round(total * 100) / 100,
+          // Amounts left out because no exchange rate links them to the trip currency
+          unconverted,
           home: rate ? {
             currency_code: homeCode,
             total: Math.round(total * rate * 100) / 100,

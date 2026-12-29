@@ -5,13 +5,14 @@ import { Wallet, Users, User, ChevronRight } from 'lucide-react';
 import { budgetAPI, personalBudgetAPI } from '../../services/api';
 import { useTranslation } from 'react-i18next';
 import { useSocket } from '../../contexts/SocketContext';
-import { symbolFor } from '../../utils/currencyUtils';
+import { symbolFor, formatMoney, makeConverter } from '../../utils/currencyUtils';
 
 const BudgetWidget = ({ tripId }) => {
     const { t } = useTranslation();
     const { subscribe } = useSocket();
     const [loading, setLoading] = useState(true);
     const [sharedBudget, setSharedBudget] = useState(null);
+    const [sharedConversion, setSharedConversion] = useState(null); // shared currency -> home rate
     const [sharedExpenses, setSharedExpenses] = useState([]);
     const [sharedTotalSpent, setSharedTotalSpent] = useState(0);
     const [personalData, setPersonalData] = useState(null); // { budget, expenses, conversion }
@@ -27,6 +28,7 @@ const BudgetWidget = ({ tripId }) => {
 
             if (sharedRes.status === 'fulfilled') {
                 setSharedBudget(sharedRes.value.data.budget);
+                setSharedConversion(sharedRes.value.data.conversion || null);
                 setSharedExpenses(sharedRes.value.data.expenses || []);
                 setSharedTotalSpent(sharedRes.value.data.totalSpent || 0);
             }
@@ -128,12 +130,18 @@ const BudgetWidget = ({ tripId }) => {
 
         const tripCode = budget.currency_code || conversion?.trip_currency_code || null;
         const targetCode = budget.total_currency_code || tripCode;
+        // Same rule as the budget page: convert through every rate at hand
+        // (the personal budget's and the shared budget's), and leave out what
+        // cannot be converted instead of adding it in the wrong currency
+        const convert = makeConverter([
+            conversion && { from: conversion.trip_currency_code, to: conversion.home_currency_code, rate: conversion.rate },
+            sharedConversion && sharedBudget?.currency_code
+                && { from: sharedBudget.currency_code, to: sharedConversion.home_currency_code, rate: sharedConversion.rate },
+        ]);
         const toUnit = (amount, code) => {
             const c = code || tripCode;
-            if (!conversion || !targetCode || c === targetCode) return amount;
-            if (c === conversion.trip_currency_code && targetCode === conversion.home_currency_code) return amount * conversion.rate;
-            if (c === conversion.home_currency_code && targetCode === conversion.trip_currency_code) return amount / conversion.rate;
-            return amount;
+            if (!targetCode || !c || c === targetCode) return amount;
+            return convert(amount, c, targetCode) ?? 0;
         };
 
         let spent = (personalData.expenses || [])
@@ -150,6 +158,7 @@ const BudgetWidget = ({ tripId }) => {
             budget,
             spent,
             remaining: budget.total_amount - spent,
+            code: targetCode,
             symbol: (targetCode && symbolFor(targetCode)) || budget.currency || '$',
         };
     })();
@@ -176,7 +185,7 @@ const BudgetWidget = ({ tripId }) => {
                         sharedBudget.total_amount > 0 ? (
                             <>
                                 <span className={`text-xs font-medium ${sharedRemaining < 0 ? 'text-red-500' : 'text-gray-700 dark:text-gray-300'}`}>
-                                    {sharedBudget.currency}{Math.abs(sharedRemaining).toLocaleString(undefined, { maximumFractionDigits: 0 })}
+                                    {formatMoney(Math.abs(sharedRemaining), { code: sharedBudget.currency_code, symbol: sharedBudget.currency, whole: true })}
                                 </span>
                                 <span className="text-[10px] text-gray-400">{t('budget.left', 'left')}</span>
                                 <MiniProgress budget={sharedBudget} spent={sharedTotalSpent} />
@@ -184,7 +193,7 @@ const BudgetWidget = ({ tripId }) => {
                         ) : (
                             <>
                                 <span className="text-xs font-medium text-gray-700 dark:text-gray-300">
-                                    {sharedBudget.currency}{sharedTotalSpent.toLocaleString(undefined, { maximumFractionDigits: 0 })}
+                                    {formatMoney(sharedTotalSpent, { code: sharedBudget.currency_code, symbol: sharedBudget.currency, whole: true })}
                                 </span>
                                 <span className="text-[10px] text-gray-400">{t('budget.spent', 'spent')}</span>
                             </>
@@ -200,7 +209,7 @@ const BudgetWidget = ({ tripId }) => {
                     {personalView ? (
                         <>
                             <span className={`text-xs font-medium ${personalView.remaining < 0 ? 'text-red-500' : 'text-gray-700 dark:text-gray-300'}`}>
-                                {personalView.symbol}{Math.abs(personalView.remaining).toLocaleString(undefined, { maximumFractionDigits: 0 })}
+                                {formatMoney(Math.abs(personalView.remaining), { code: personalView.code, symbol: personalView.symbol, whole: true })}
                             </span>
                             <span className="text-[10px] text-gray-400">{t('budget.left', 'left')}</span>
                             <MiniProgress budget={personalView.budget} spent={personalView.spent} />

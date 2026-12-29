@@ -16,7 +16,7 @@ import dayjs from 'dayjs';
 import { transportAPI, lodgingAPI, activityAPI, documentAPI, budgetAPI } from '../../services/api';
 import { geocodeLocation } from '../../utils/geocoding';
 import { getImageUrl } from '../../utils/imageUtils';
-import { symbolFor } from '../../utils/currencyUtils';
+import { symbolFor, formatMoney } from '../../utils/currencyUtils';
 import { toLocalDate, formatDate } from '../../utils/dateUtils';
 
 /**
@@ -1691,7 +1691,7 @@ const ItemWizard = ({
                         <div className="flex-1 min-w-0">
                             <p className="text-sm font-medium text-gray-900 dark:text-white truncate">{linkedExpense.name}</p>
                             <p className="text-xs text-gray-500 dark:text-gray-400">
-                                {linkedExpense.amount}{currencySymbol}
+                                {formatMoney(linkedExpense.amount, { code: budget.currency_code, symbol: budget.currency })}
                                 {linkedExpense.paid_by != null && ` · ${t('itemExpense.paidBy', 'paid by')} ${memberName(linkedExpense.paid_by)}`}
                             </p>
                         </div>
@@ -1845,7 +1845,7 @@ const ItemWizard = ({
                                             {expense.name}
                                         </span>
                                         <span className="text-xs text-gray-500 dark:text-gray-400 flex-shrink-0">
-                                            {expense.amount}{currencySymbol} · {formatDate(expense.date, 'MMM D')}
+                                            {formatMoney(expense.amount, { code: budget.currency_code, symbol: budget.currency })} · {formatDate(expense.date, 'MMM D')}
                                         </span>
                                     </button>
                                 ))}

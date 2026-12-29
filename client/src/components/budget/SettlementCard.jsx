@@ -8,6 +8,7 @@
 import React, { useState } from 'react';
 import { ArrowRight, Scale, Check, CheckCircle2, Undo2, ChevronDown } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { formatMoney } from '../../utils/currencyUtils';
 
 const SettlementCard = ({ settlement, toHome, canEdit, currentUserId, onMarkPaid, onUndoPayment, busy }) => {
   const { t } = useTranslation();
@@ -21,10 +22,9 @@ const SettlementCard = ({ settlement, toHome, canEdit, currentUserId, onMarkPaid
   }
 
   const cur = settlement.currency || '$';
-  // Decimal places of the budget's currency, from the server (0 for yen —
+  // Written the way the budget's currency is written (whole yen —
   // "¥3,333.33" is not an amount anyone can pay)
-  const digits = settlement.decimals ?? 2;
-  const fmt = (n) => `${cur}${n.toLocaleString(undefined, { minimumFractionDigits: digits, maximumFractionDigits: digits })}`;
+  const fmt = (n) => formatMoney(n, { code: settlement.currency_code, symbol: cur });
   const myBalance = settlement.balances.find((b) => b.user_id === currentUserId);
   // Balances are exact (whole minor units on the server), so any negative
   // balance is a real debt and zero means settled

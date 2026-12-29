@@ -12,7 +12,9 @@ import { symbolFor } from '../../utils/currencyUtils';
 // envelope for a JPY trip)
 // allowNoLimit (shared budgets): the budget can be a tracker-only pot with
 // no cap — total_amount 0 is the "no limit" sentinel
-const CreateBudgetForm = ({ isOpen, onClose, onSubmit, budget, currencyChoices = null, allowNoLimit = false }) => {
+// defaultCurrencyCode: currency a NEW budget starts in (a personal budget
+// starts in the shared budget's currency, so the two add up without a rate)
+const CreateBudgetForm = ({ isOpen, onClose, onSubmit, budget, currencyChoices = null, allowNoLimit = false, defaultCurrencyCode = '' }) => {
   const { t } = useTranslation();
   const [formData, setFormData] = useState({
     total_amount: '',
@@ -35,12 +37,12 @@ const CreateBudgetForm = ({ isOpen, onClose, onSubmit, budget, currencyChoices =
       setFormData({
         total_amount: '',
         currency: '$',
-        currency_code: ''
+        currency_code: defaultCurrencyCode || ''
       });
       setTotalCurrency('');
       setNoLimit(false);
     }
-  }, [budget, isOpen, allowNoLimit]);
+  }, [budget, isOpen, allowNoLimit, defaultCurrencyCode]);
 
   const handleChange = (e) => {
     const { name, value } = e.target;

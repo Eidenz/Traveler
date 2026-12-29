@@ -19,7 +19,7 @@ import ExpenseForm from '../../components/budget/ExpenseForm';
 import CreateBudgetForm from '../../components/budget/CreateBudgetForm';
 import SettlementCard from '../../components/budget/SettlementCard';
 import { getImageUrl, getFallbackImageUrl } from '../../utils/imageUtils';
-import { symbolFor } from '../../utils/currencyUtils';
+import { symbolFor, formatMoney, makeConverter } from '../../utils/currencyUtils';
 import { useRealtimeUpdates } from '../../hooks/useRealtimeUpdates';
 
 const BudgetDashboard = () => {
@@ -238,7 +238,7 @@ const BudgetDashboard = () => {
     }));
 
   const currentData = activeBudgetTab === 'shared'
-    ? { budget: sharedBudget, expenses: sharedExpenses, categoryTotals: sharedCategoryTotals, totalSpent: sharedTotalSpent, canEdit: canEditShared }
+    ? { budget: sharedBudget, expenses: sharedExpenses, categoryTotals: sharedCategoryTotals, totalSpent: sharedTotalSpent, canEdit: canEditShared, currencyCode: sharedBudget?.currency_code || null, unconverted: 0 }
     : (() => {
         const shares = includeSharedShares ? mySharedShares : [];
         const expenses = [...personalExpenses, ...shares]
@@ -250,18 +250,31 @@ const BudgetDashboard = () => {
         const tripCode = personalBudget?.currency_code || conv?.trip_currency_code || null;
         const displayHome = personalStatsCurrency === 'home' && !!conv;
         const displayCode = displayHome ? conv.home_currency_code : tripCode;
+        // Every rate at hand: the personal budget's own (trip <-> home) and
+        // the shared budget's (its currency -> home). The second one matters
+        // when the two budgets are not in the same currency: shares of
+        // shared expenses then have to be converted too — they used to be
+        // added as they were, so a 10,000-yen share counted as 10,000 euros.
+        const convert = makeConverter([
+          conv && { from: conv.trip_currency_code, to: conv.home_currency_code, rate: conv.rate },
+          conversion && sharedBudget?.currency_code
+            && { from: sharedBudget.currency_code, to: conversion.home_currency_code, rate: conversion.rate },
+        ]);
+        // null = no rate links that currency to the display one
         const toDisplay = (amount, code) => {
           const c = code || tripCode;
-          if (!conv || !displayCode || c === displayCode) return amount;
-          if (c === conv.trip_currency_code && displayCode === conv.home_currency_code) return amount * conv.rate;
-          if (c === conv.home_currency_code && displayCode === conv.trip_currency_code) return amount / conv.rate;
-          return amount;
+          if (!displayCode || !c || c === displayCode) return amount;
+          return convert(amount, c, displayCode);
         };
 
         const categoryTotals = {};
         let totalSpent = 0;
+        // Amounts in a currency we cannot convert are left out of the totals
+        // (and counted, so the page can say so) rather than added as-is
+        let unconverted = 0;
         for (const e of expenses) {
           const v = toDisplay(e.amount, e.currency_code);
+          if (v === null) { unconverted++; continue; }
           categoryTotals[e.category] = (categoryTotals[e.category] || 0) + v;
           totalSpent += v;
         }
@@ -272,11 +285,29 @@ const BudgetDashboard = () => {
               currency: displayHome
                 ? (symbolFor(conv.home_currency_code) || conv.home_currency_code)
                 : (personalBudget.currency || '$'),
-              total_amount: toDisplay(personalBudget.total_amount, personalBudget.total_currency_code || tripCode),
+              total_amount: toDisplay(personalBudget.total_amount, personalBudget.total_currency_code || tripCode)
+                ?? personalBudget.total_amount,
             }
           : null;
-        return { budget, expenses, categoryTotals, totalSpent, canEdit: true };
+        return { budget, expenses, categoryTotals, totalSpent, canEdit: true, currencyCode: displayCode, unconverted };
       })();
+
+  // Shown under the totals when some amounts could not be converted
+  const unconvertedNote = currentData.unconverted > 0 && (
+    <p className="text-xs text-amber-600 dark:text-amber-400 mt-1">
+      {t('budget.unconverted', {
+        count: currentData.unconverted,
+        defaultValue_one: '{{count}} amount in another currency is not included: no exchange rate is available for it.',
+        defaultValue_other: '{{count}} amounts in another currency are not included: no exchange rate is available for them.',
+      })}
+    </p>
+  );
+
+  // Amounts in the unit the figures above are in
+  const money = (amount) => formatMoney(amount, {
+    code: currentData.currencyCode,
+    symbol: currentData.budget?.currency,
+  });
 
   // Original per-expense symbol for the cards (stats may be displayed in a
   // different unit; cards always show what was actually paid)
@@ -285,6 +316,14 @@ const BudgetDashboard = () => {
     if (expense.isSharedShare) return sharedBudget?.currency || '$';
     return (activeBudgetTab === 'personal' ? personalBudget?.currency : sharedBudget?.currency) || '$';
   };
+  // What was actually paid, in the currency it was paid in
+  const expenseMoney = (expense) => formatMoney(expense.amount, {
+    code: expense.currency_code
+      || (expense.isSharedShare || activeBudgetTab === 'shared'
+        ? sharedBudget?.currency_code
+        : personalBudget?.currency_code),
+    symbol: expenseSymbol(expense),
+  });
 
   // Settlement payment actions ("mark paid" / undo)
   const [settlementBusy, setSettlementBusy] = useState(false);
@@ -722,14 +761,13 @@ const BudgetDashboard = () => {
                 </div>
                 <div className="flex items-baseline gap-2 mb-3">
                   <span className={`text-3xl font-display font-bold ${isOverBudget ? 'text-red-500' : 'text-gray-900 dark:text-white'}`}>
-                    {currentData.budget.currency}
-                    {(hasLimit
+                    {money(hasLimit
                       ? Math.abs(currentData.budget.total_amount - currentData.totalSpent)
-                      : currentData.totalSpent
-                    ).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      : currentData.totalSpent)}
                   </span>
                   {isOverBudget && <TrendingDown className="w-5 h-5 text-red-500" />}
                 </div>
+                {unconvertedNote}
                 {hasLimit ? (
                   <>
                     <div className="relative h-2 bg-gray-100 dark:bg-gray-700 rounded-full overflow-hidden mb-2">
@@ -741,11 +779,11 @@ const BudgetDashboard = () => {
                     </div>
                     <div className="flex justify-between text-sm">
                       <span className="text-gray-500 dark:text-gray-400">
-                        {currentData.budget.currency}{currentData.totalSpent.toLocaleString()} {t('budget.spent', 'spent')}
+                        {money(currentData.totalSpent)} {t('budget.spent', 'spent')}
                         {toHome && <span className="text-gray-400"> · ≈{toHome(currentData.totalSpent)}</span>}
                       </span>
                       <span className="text-gray-500 dark:text-gray-400">
-                        {currentData.budget.currency}{currentData.budget.total_amount.toLocaleString()} {t('budget.total', 'total')}
+                        {money(currentData.budget.total_amount)} {t('budget.total', 'total')}
                       </span>
                     </div>
                   </>
@@ -792,7 +830,7 @@ const BudgetDashboard = () => {
                         {t(`budget.${category}`, category)}
                       </p>
                       <p className="font-semibold text-gray-900 dark:text-white text-sm">
-                        {currentData.budget.currency}{(currentData.categoryTotals[category] || 0).toLocaleString()}
+                        {money(currentData.categoryTotals[category] || 0)}
                       </p>
                     </div>
                   );
@@ -866,7 +904,7 @@ const BudgetDashboard = () => {
                             </p>
                           </div>
                           <span className="font-semibold text-gray-900 dark:text-white">
-                            {expenseSymbol(expense)}{parseFloat(expense.amount).toFixed(2)}
+                            {expenseMoney(expense)}
                               {toHome && <span className="block text-[11px] font-normal text-gray-400">≈{toHome(expense.amount)}</span>}
                           </span>
                         </div>
@@ -979,14 +1017,13 @@ const BudgetDashboard = () => {
                   </p>
                   <div className="flex items-center justify-center gap-2">
                     <span className={`text-4xl font-display font-bold ${isOverBudget ? 'text-red-500' : 'text-gray-900 dark:text-white'}`}>
-                      {currentData.budget.currency}
-                      {(hasLimit
+                      {money(hasLimit
                         ? Math.abs(currentData.budget.total_amount - currentData.totalSpent)
-                        : currentData.totalSpent
-                      ).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                        : currentData.totalSpent)}
                     </span>
                     {isOverBudget && <TrendingDown className="w-6 h-6 text-red-500" />}
                   </div>
+                  {unconvertedNote}
                   {isOverBudget && (
                     <p className="text-sm text-red-500 mt-1">
                       {t('budget.overBudgetBy', 'Over budget')}
@@ -1011,7 +1048,7 @@ const BudgetDashboard = () => {
                   </div>
                   <div className="flex justify-between mt-2 text-sm">
                     <span className="text-gray-600 dark:text-gray-400">
-                      {currentData.budget.currency}{currentData.totalSpent.toLocaleString()} spent
+                      {money(currentData.totalSpent)} {t('budget.spent', 'spent')}
                       {toHome && <span className="text-gray-400"> · ≈{toHome(currentData.totalSpent)}</span>}
                     </span>
                     <span className="font-medium text-gray-900 dark:text-white">
@@ -1064,7 +1101,7 @@ const BudgetDashboard = () => {
                                 {t(`budget.${category}`, category)}
                               </span>
                               <span className="text-sm font-medium text-gray-900 dark:text-white">
-                                {currentData.budget.currency}{amount.toLocaleString()}
+                                {money(amount)}
                               </span>
                             </div>
                             <div className="h-1.5 bg-gray-100 dark:bg-gray-700 rounded-full overflow-hidden">
@@ -1265,7 +1302,7 @@ const BudgetDashboard = () => {
                               {expense.name}
                             </p>
                             <p className="font-semibold text-gray-900 dark:text-white flex-shrink-0">
-                              {expenseSymbol(expense)}{parseFloat(expense.amount).toFixed(2)}
+                              {expenseMoney(expense)}
                               {toHome && <span className="block text-[11px] font-normal text-gray-400">≈{toHome(expense.amount)}</span>}
                             </p>
                           </div>
@@ -1347,6 +1384,7 @@ const BudgetDashboard = () => {
         onSubmit={currentData.budget ? handleUpdateBudget : handleCreateBudget}
         budget={activeBudgetTab === 'shared' ? sharedBudget : personalBudget}
         allowNoLimit={activeBudgetTab === 'shared'}
+        defaultCurrencyCode={activeBudgetTab === 'personal' ? (sharedBudget?.currency_code || '') : ''}
         currencyChoices={activeBudgetTab === 'personal' && personalConversion ? [
           {
             code: personalConversion.trip_currency_code,

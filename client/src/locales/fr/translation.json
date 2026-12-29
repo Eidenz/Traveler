@@ -629,7 +629,9 @@
     "noLimitHint": "Suivre et régler les dépenses sans plafond",
     "totalSpentLabel": "Total dépensé",
     "formerMember": "Ancien membre",
-    "confirmDeleteExpense": "Supprimer cette dépense ?"
+    "confirmDeleteExpense": "Supprimer cette dépense ?",
+    "unconverted_one": "{{count}} montant dans une autre devise n'est pas inclus : aucun taux de change n'est disponible.",
+    "unconverted_other": "{{count}} montants dans une autre devise ne sont pas inclus : aucun taux de change n'est disponible."
   },
   "errors": {
     "required": "{{field}} est requis",

@@ -16,7 +16,7 @@ import { useTranslation } from 'react-i18next';
 import { tripAPI } from '../../services/api';
 import { hasMapbox } from '../../config/env';
 import { getImageUrl } from '../../utils/imageUtils';
-import { symbolFor } from '../../utils/currencyUtils';
+import { formatMoney } from '../../utils/currencyUtils';
 import { TripMap } from '../../components/maps/LazyMaps';
 
 const StatTile = ({ icon, value, label, tint }) => {
@@ -73,13 +73,11 @@ const TripRecap = () => {
 
   const { trip, members, days, counts, transport_types, distance_km, places, checklist, shared, personal } = recap;
   const cur = shared?.currency || '$';
-  const fmtShared = (n) => `${cur}${Number(n).toLocaleString(undefined, { maximumFractionDigits: 0 })}`;
+  const fmtShared = (n) => formatMoney(n, { code: shared?.currency_code, symbol: cur, whole: true });
   const toHome = shared?.conversion
-    ? (n) => new Intl.NumberFormat(undefined, {
-        style: 'currency', currency: shared.conversion.home_currency_code, maximumFractionDigits: 0,
-      }).format(n * shared.conversion.rate)
+    ? (n) => formatMoney(n * shared.conversion.rate, { code: shared.conversion.home_currency_code, whole: true })
     : null;
-  const personalSymbol = personal?.currency_code ? (symbolFor(personal.currency_code) || '') : '';
+  const fmtPersonal = (n) => formatMoney(n, { code: personal?.currency_code, whole: true });
   const transportSummary = Object.entries(transport_types)
     .map(([type, n]) => `${n} ${type.toLowerCase()}${n > 1 ? 's' : ''}`)
     .join(' · ');
@@ -225,7 +223,7 @@ const TripRecap = () => {
               <Scale className="w-4 h-4" />
               {shared.settlement.settled
                 ? t('recap.settled', 'Fully settled — everyone is even.')
-                : t('recap.unsettled', '{{amount}} still to settle', { amount: fmtShared(shared.settlement.remaining) })}
+                : t('recap.unsettled', '{{amount}} still to settle', { amount: formatMoney(shared.settlement.remaining, { code: shared.currency_code, symbol: cur }) })}
               {!shared.settlement.settled && (
                 <Link to={`/budgets/${tripId}`} className="ml-auto text-accent font-medium hover:underline">
                   {t('recap.settleNow', 'Settle up')}
@@ -246,19 +244,28 @@ const TripRecap = () => {
               </span>
             </h2>
             <p className="text-2xl font-display font-bold text-gray-900 dark:text-white">
-              {personalSymbol}{personal.total.toLocaleString(undefined, { maximumFractionDigits: 0 })}
+              {fmtPersonal(personal.total)}
               {personal.home && (
                 <span className="ml-2 text-base font-normal text-gray-400">
-                  ≈ {new Intl.NumberFormat(undefined, { style: 'currency', currency: personal.home.currency_code, maximumFractionDigits: 0 }).format(personal.home.total)}
+                  ≈ {formatMoney(personal.home.total, { code: personal.home.currency_code, whole: true })}
                 </span>
               )}
             </p>
             <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
               {t('recap.yourSpendDetail', '{{personal}} personal · {{shares}} in shared splits', {
-                personal: `${personalSymbol}${personal.personal_spent.toLocaleString(undefined, { maximumFractionDigits: 0 })}`,
-                shares: `${personalSymbol}${personal.shares_total.toLocaleString(undefined, { maximumFractionDigits: 0 })}`,
+                personal: fmtPersonal(personal.personal_spent),
+                shares: fmtPersonal(personal.shares_total),
               })}
             </p>
+            {personal.unconverted > 0 && (
+              <p className="mt-1 text-xs text-amber-600 dark:text-amber-400">
+                {t('budget.unconverted', {
+                  count: personal.unconverted,
+                  defaultValue_one: '{{count}} amount in another currency is not included: no exchange rate is available for it.',
+                  defaultValue_other: '{{count}} amounts in another currency are not included: no exchange rate is available for them.',
+                })}
+              </p>
+            )}
           </div>
         )}
 

@@ -629,7 +629,9 @@
     "noLimitHint": "Track and settle expenses without a cap",
     "totalSpentLabel": "Total spent",
     "formerMember": "Former member",
-    "confirmDeleteExpense": "Delete this expense?"
+    "confirmDeleteExpense": "Delete this expense?",
+    "unconverted_one": "{{count}} amount in another currency is not included: no exchange rate is available for it.",
+    "unconverted_other": "{{count}} amounts in another currency are not included: no exchange rate is available for them."
   },
   "errors": {
     "required": "{{field}} is required",
