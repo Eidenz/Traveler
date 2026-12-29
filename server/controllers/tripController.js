@@ -13,10 +13,11 @@ const { computeSettlement } = require('./budgetController');
 const { removeUserFromTrip, emitToTrip } = require('../utils/socketService');
 const { findUserByEmail } = require('../utils/userLookup');
 const { isEmailVerified } = require('../utils/emailVerification');
+const { tr } = require('../utils/emailI18n');
 
 // Helper function to get user details
 const getUserById = (userId) => {
-  return db.prepare('SELECT id, name, email, profile_image, receiveEmails FROM users WHERE id = ?').get(userId);
+  return db.prepare('SELECT id, name, email, profile_image, receiveEmails, language FROM users WHERE id = ?').get(userId);
 };
 
 /**
@@ -691,6 +692,8 @@ const shareTrip = (req, res) => {
 
     // Send invitation email if user allows emails
     if (userToShareWith.receiveEmails) {
+      // Written in the invitee's language
+      const lang = userToShareWith.language;
       const emailData = {
         userName: userToShareWith.name,
         userEmail: userToShareWith.email,
@@ -698,19 +701,20 @@ const shareTrip = (req, res) => {
         // null = the template shows no picture (never a broken image)
         ownerAvatar: owner.profile_image ? `${process.env.FRONTEND_URL}${owner.profile_image}` : null,
         tripName: trip.name,
-        tripDestination: trip.location || 'Unknown Destination',
-        tripStartDate: formatEmailDate(trip.start_date),
-        tripEndDate: formatEmailDate(trip.end_date),
-        accessLevel: role.charAt(0).toUpperCase() + role.slice(1),
-        accessDescription: role === 'editor' ? 'Can edit trip details' : 'Can only view trip details',
+        tripDestination: trip.location || tr(lang, 'unknownDestination'),
+        tripStartDate: formatEmailDate(trip.start_date, lang),
+        tripEndDate: formatEmailDate(trip.end_date, lang),
+        accessLevel: tr(lang, `role.${role}`),
+        accessDescription: tr(lang, `role.${role}Description`),
         tripLink: `${process.env.FRONTEND_URL}/trips/${tripId}`
       };
 
       sendEmail(
         userToShareWith.email,
-        `${owner.name} shared the trip "${trip.name}" with you!`,
+        tr(lang, 'subject.invitation', { owner: owner.name, trip: trip.name }),
         'trip-invitation-template',
-        emailData
+        emailData,
+        { language: lang }
       );
     }
 

@@ -9,7 +9,6 @@ const {
 } = require('../utils/itemParticipants');
 const { validationResult } = require('express-validator');
 const { queueNotificationsForTripMembers } = require('../utils/emailQueueService');
-const { formatEmailDate } = require('../utils/emailService');
 const { emitToTrip } = require('../utils/socketService');
 const path = require('path');
 const fs = require('fs');
@@ -189,7 +188,7 @@ const createTransportation = (req, res) => {
       transportCompany: company || 'N/A',
       transportFrom: from_location,
       transportTo: to_location,
-      transportDate: formatEmailDate(departure_date),
+      transportDate: departure_date, // raw day; formatted per recipient when the digest is sent
       transportTime: departure_time || '',
       transportCode: confirmation_code || '',
       transportImage: bannerImage ? `${process.env.FRONTEND_URL}${bannerImage}` : null

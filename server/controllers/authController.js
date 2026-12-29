@@ -6,6 +6,7 @@ const { db } = require('../db/database');
 const { validationResult } = require('express-validator');
 const { sendEmail } = require('../utils/emailService'); // Added
 const { normalizeEmail, findUserByEmail } = require('../utils/userLookup');
+const { tr, normalizeLanguage } = require('../utils/emailI18n');
 const {
   VERIFICATION_ENABLED, isEmailVerified, markEmailVerified, sendVerificationEmail, verifyEmailToken
 } = require('../utils/emailVerification');
@@ -77,17 +78,20 @@ const register = async (req, res) => {
     // Default receiveEmails is 1 (true) as set in the schema.
     // With email confirmation on, the address starts out unconfirmed and a
     // link is emailed; without it (no outgoing mail) it counts as confirmed.
-    const insert = db.prepare('INSERT INTO users (name, email, password, email_verified_at) VALUES (?, ?, ?, ?)');
+    // `language`: what the sign-up page was shown in, so the emails that
+    // follow (starting with the confirmation one) are in the same language
+    const insert = db.prepare('INSERT INTO users (name, email, password, email_verified_at, language) VALUES (?, ?, ?, ?, ?)');
     const result = insert.run(
       name, email, hashedPassword,
-      VERIFICATION_ENABLED ? null : Math.floor(Date.now() / 1000)
+      VERIFICATION_ENABLED ? null : Math.floor(Date.now() / 1000),
+      req.body.language ? normalizeLanguage(req.body.language) : null
     );
 
     // Create JWT token
     const token = signSessionToken(result.lastInsertRowid);
 
     // Get user info including receiveEmails
-    const row = db.prepare('SELECT id, name, email, receiveEmails, email_verified_at FROM users WHERE id = ?').get(result.lastInsertRowid);
+    const row = db.prepare('SELECT id, name, email, receiveEmails, email_verified_at, language FROM users WHERE id = ?').get(result.lastInsertRowid);
     if (VERIFICATION_ENABLED) sendVerificationEmail(row);
     const { email_verified_at, ...user } = row;
     user.email_verified = isEmailVerified(row);
@@ -202,9 +206,10 @@ const forgotPassword = async (req, res) => {
 
     sendEmail(
       user.email,
-      'Reset Your Traveler Password',
+      tr(user.language, 'subject.reset'),
       'password-reset-template',
-      emailData
+      emailData,
+      { language: user.language }
     );
 
     return res.status(200).json({ message: 'If an account with that email exists, a password reset link has been sent.' });

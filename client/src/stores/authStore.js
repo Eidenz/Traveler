@@ -4,6 +4,8 @@ import { authAPI } from '../services/api';
 import { jwtDecode } from 'jwt-decode';
 import { getAllOfflineTrips, claimOfflineData, releaseOfflineData } from '../utils/offlineStorage';
 import { isOnline } from './onlineStore';
+import i18n from '../i18n';
+import { syncLanguage } from '../utils/languageSync';
 
 const getStoredAuth = () => {
   const token = localStorage.getItem('token');
@@ -110,7 +112,9 @@ const useAuthStore = create((set, get) => ({
   register: async (userData) => {
     set({ loading: true, error: null });
     try {
-      const response = await authAPI.register(userData);
+      // The language the sign-up page is shown in: the emails that follow
+      // (the confirmation one first) come in it
+      const response = await authAPI.register({ ...userData, language: i18n.resolvedLanguage || 'en' });
       const { token, user } = response.data;
       
       localStorage.setItem('token', token);
@@ -126,6 +130,7 @@ const useAuthStore = create((set, get) => ({
         error: null,
         isOfflineMode: false // Reset offline mode when logging in
       });
+      get().syncLanguage();
       
       return response.data;
     } catch (error) {
@@ -155,6 +160,7 @@ const useAuthStore = create((set, get) => ({
         error: null,
         isOfflineMode: false // Reset offline mode when logging in
       });
+      get().syncLanguage();
       
       return response.data;
     } catch (error) {
@@ -221,6 +227,19 @@ const useAuthStore = create((set, get) => ({
       }
     } catch (error) {
       console.error('Session refresh failed:', error);
+    }
+  },
+
+  // Keep the account's language (the one its emails are written in) in step
+  // with this device — see utils/languageSync.js. Called after signing in
+  // and on app load; never a reason to interrupt anything.
+  syncLanguage: async () => {
+    const { user, isAuthenticated, isOfflineMode } = get();
+    if (!user || !isAuthenticated || isOfflineMode || !isOnline()) return;
+    const language = await syncLanguage(user);
+    // Still the same session, and something to record
+    if (language && get().user?.id === user.id && get().user.language !== language) {
+      get().updateUser({ language });
     }
   },
 

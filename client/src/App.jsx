@@ -47,8 +47,11 @@ function App() {
   // Sliding session: trade the token for a fresh one on every app load so
   // active users never hit the JWT expiry
   const refreshSession = useAuthStore((state) => state.refreshSession);
+  const syncLanguage = useAuthStore((state) => state.syncLanguage);
   useEffect(() => {
     refreshSession();
+    // Emails are written in the language the account uses the app in
+    syncLanguage();
 
     // A tab (or the phone app) that simply stays open never "loads" again and
     // would run into the token expiry mid-use. Coming back to it renews the
@@ -63,7 +66,7 @@ function App() {
       document.removeEventListener('visibilitychange', onVisible);
       window.removeEventListener('online', onVisible);
     };
-  }, [refreshSession]);
+  }, [refreshSession, syncLanguage]);
 
   return (
     <Router>

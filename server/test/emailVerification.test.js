@@ -161,7 +161,8 @@ test('accounts that existed before the feature count as confirmed', async () => 
   const db = new Database(path.join(dir, 'legacy.db'));
   try {
     await runMigrations(db);
-    for (const column of ['email_verified_at', 'email_verification_token', 'email_verification_expires']) {
+    // (`language` came with migration 019, which runs again from 17 too)
+    for (const column of ['email_verified_at', 'email_verification_token', 'email_verification_expires', 'language']) {
       db.exec(`ALTER TABLE users DROP COLUMN ${column}`);
     }
     db.pragma('user_version = 17');

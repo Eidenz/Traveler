@@ -9,7 +9,6 @@ const {
 } = require('../utils/itemParticipants');
 const { validationResult } = require('express-validator');
 const { queueNotificationsForTripMembers } = require('../utils/emailQueueService');
-const { formatEmailDate } = require('../utils/emailService');
 const { emitToTrip } = require('../utils/socketService');
 const path = require('path'); // Import path
 const fs = require('fs'); // Import fs
@@ -152,7 +151,7 @@ const createActivity = (req, res) => {
     // Queue notification emails for other trip members (batched)
     const updateData = {
       activityName: name,
-      activityDate: formatEmailDate(date),
+      activityDate: date, // raw day; formatted in each recipient's language when the digest is sent
       activityTime: time || '',
       activityLocation: location || 'N/A',
       activityCode: confirmation_code || '',

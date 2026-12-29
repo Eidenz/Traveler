@@ -125,9 +125,10 @@ function client(baseUrl, token = null) {
 }
 
 /** Register a user and return { token, user, api } */
-async function registerUser(baseUrl, { name, email, password = 'secret123' }) {
+async function registerUser(baseUrl, { name, email, password = 'secret123', ...more }) {
   const api = client(baseUrl);
-  const res = await api.post('/auth/register', { name, email, password });
+  // `more`: optional sign-up fields, such as `language`
+  const res = await api.post('/auth/register', { name, email, password, ...more });
   if (res.status !== 201 && res.status !== 200) {
     throw new Error(`register failed (${res.status}): ${JSON.stringify(res.data)}`);
   }

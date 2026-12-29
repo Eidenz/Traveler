@@ -5,6 +5,7 @@
 const { db } = require('../db/database');
 const { sendEmail, formatEmailDate } = require('./emailService');
 const { getWeatherForTrip } = require('./weatherService');
+const { tr, weatherText, transportType } = require('./emailI18n');
 
 /**
  * Email every member (who accepts emails) of each trip starting the day
@@ -26,7 +27,7 @@ const sendTripReminders = async (now = new Date()) => {
 
   for (const trip of tripsStartingTomorrow) {
     const members = db.prepare(`
-      SELECT u.id, u.name, u.email, u.receiveEmails
+      SELECT u.id, u.name, u.email, u.receiveEmails, u.language
       FROM users u
       JOIN trip_members tm ON u.id = tm.user_id
       WHERE tm.trip_id = ? AND u.receiveEmails = 1
@@ -67,29 +68,22 @@ const sendTripReminders = async (now = new Date()) => {
       }
     }
 
+    // Everything that reads the same in any language; the rest is filled in
+    // per member below
     const commonEmailData = {
       tripName: trip.name,
-      tripDestination: trip.location || 'Unknown Destination',
-      tripStartDate: formatEmailDate(trip.start_date),
-      tripEndDate: formatEmailDate(trip.end_date),
       tripLink: `${process.env.FRONTEND_URL}/trips/${trip.id}`,
       offlineLink: `${process.env.FRONTEND_URL}/trips/${trip.id}?offline=true`,
       // First day details
-      firstLodgingName: firstLodging?.name || 'N/A',
-      firstLodgingAddress: firstLodging?.address || 'N/A',
       hasCheckIn: !!firstLodging,
-      checkInTime: 'Afternoon',
       firstLodgingCode: firstLodging?.confirmation_code || '',
       hasFirstDayTransport: !!firstTransport,
-      firstTransportType: firstTransport?.type || '',
       firstTransportCompany: firstTransport?.company || '',
       firstTransportFrom: firstTransport?.from_location || '',
       firstTransportTo: firstTransport?.to_location || '',
-      firstTransportTime: firstTransport?.departure_time || 'Morning',
       firstTransportCode: firstTransport?.confirmation_code || '',
       hasFirstDayActivity: !!firstActivity,
       firstActivityName: firstActivity?.name || '',
-      firstActivityTime: firstActivity?.time || 'Anytime',
       firstActivityLocation: firstActivity?.location || '',
       firstActivityCode: firstActivity?.confirmation_code || '',
       // Weather (only shown when we got valid data)
@@ -98,17 +92,33 @@ const sendTripReminders = async (now = new Date()) => {
       weatherTemp: weather?.temp || '',
       weatherTempMax: weather?.tempMax || '',
       weatherTempMin: weather?.tempMin || '',
-      weatherCondition: weather?.condition || '',
       // Checklists
       hasChecklists: checklists.length > 0,
     };
 
     for (const member of members) {
+      // Each member reads it in their own language
+      const lang = member.language;
       sendEmail(
         member.email,
-        `Reminder: Your trip to ${trip.name} starts tomorrow!`,
+        tr(lang, 'subject.reminder', { trip: trip.name }),
         'trip-reminder-template',
-        { ...commonEmailData, userName: member.name, userEmail: member.email }
+        {
+          ...commonEmailData,
+          userName: member.name,
+          userEmail: member.email,
+          tripDestination: trip.location || tr(lang, 'unknownDestination'),
+          tripStartDate: formatEmailDate(trip.start_date, lang),
+          tripEndDate: formatEmailDate(trip.end_date, lang),
+          firstLodgingName: firstLodging?.name || tr(lang, 'notAvailable'),
+          firstLodgingAddress: firstLodging?.address || tr(lang, 'notAvailable'),
+          checkInTime: tr(lang, 'time.afternoon'),
+          firstTransportType: transportType(lang, firstTransport?.type),
+          firstTransportTime: firstTransport?.departure_time || tr(lang, 'time.morning'),
+          firstActivityTime: firstActivity?.time || tr(lang, 'time.anytime'),
+          weatherCondition: weather ? weatherText(lang, weather.code, weather.condition) : '',
+        },
+        { language: lang }
       );
       sent++;
     }

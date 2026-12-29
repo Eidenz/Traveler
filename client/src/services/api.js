@@ -139,6 +139,10 @@ export const userAPI = {
     },
   }),
   changePassword: (passwordData) => api.put('/users/password', passwordData),
+  // The language emails to this user are written in. `ifUnset`: only when
+  // the account has none recorded yet.
+  setLanguage: (language, { ifUnset = false } = {}) =>
+    api.put('/users/language', { language, if_unset: ifUnset }),
   // `password` is the plain string; it is wrapped here
   deleteAccount: (password) => api.delete('/users/account', {
     data: { password }

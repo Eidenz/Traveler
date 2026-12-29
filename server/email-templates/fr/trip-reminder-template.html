@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Votre voyage à destination de {{tripDestination}} commence demain !</title>
+    <style type="text/css">
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background-color: #f9fafb;
+            color: #374151;
+            -webkit-font-smoothing: antialiased;
+        }
+        
+        .email-container {
+            max-width: 600px;
+            margin: 0 auto;
+            background-color: #ffffff;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
+        }
+        
+        .email-header {
+            background-color: #3b82f6;
+            padding: 30px;
+            text-align: center;
+        }
+        
+        .email-header img {
+            width: 120px;
+            height: auto;
+        }
+        
+        .trip-banner {
+            width: 100%;
+            height: 200px;
+            object-fit: cover;
+            display: block;
+        }
+        
+        .email-body {
+            padding: 40px 30px;
+            line-height: 1.6;
+        }
+        
+        .email-footer {
+            background-color: #f3f4f6;
+            padding: 20px 30px;
+            font-size: 12px;
+            color: #6b7280;
+            text-align: center;
+        }
+        
+        h1 {
+            color: #1e40af;
+            margin-top: 0;
+            margin-bottom: 20px;
+            font-weight: 600;
+            font-size: 24px;
+        }
+        
+        h2 {
+            color: #1e40af;
+            margin-top: 30px;
+            margin-bottom: 15px;
+            font-weight: 600;
+            font-size: 20px;
+        }
+        
+        p {
+            margin: 0 0 20px;
+            font-size: 16px;
+        }
+        
+        .button {
+            display: inline-block;
+            background-color: #3b82f6;
+            color: #ffffff;
+            font-weight: 600;
+            font-size: 16px;
+            text-decoration: none;
+            padding: 12px 30px;
+            border-radius: 6px;
+            margin: 20px 0;
+            text-align: center;
+            transition: background-color 0.2s;
+        }
+        
+        .button:hover {
+            background-color: #2563eb;
+        }
+        
+        .button-secondary {
+            display: inline-block;
+            background-color: #ffffff;
+            color: #3b82f6;
+            font-weight: 600;
+            font-size: 16px;
+            text-decoration: none;
+            padding: 11px 29px;
+            border-radius: 6px;
+            margin: 20px 0;
+            text-align: center;
+            border: 1px solid #3b82f6;
+            transition: background-color 0.2s;
+        }
+        
+        .button-secondary:hover {
+            background-color: #f0f7ff;
+        }
+        
+        .trip-summary {
+            background-color: #f3f4f6;
+            padding: 20px;
+            border-radius: 8px;
+            margin: 20px 0;
+        }
+        
+        .trip-info-item {
+            display: flex;
+            margin-bottom: 12px;
+        }
+        
+        .trip-info-icon {
+            width: 20px;
+            margin-right: 10px;
+        }
+        
+        .checklist-section {
+            margin: 30px 0;
+        }
+        
+        .checklist-item {
+            display: flex;
+            align-items: flex-start;
+            margin-bottom: 12px;
+        }
+        
+        .checklist-icon {
+            width: 24px;
+            height: 24px;
+            margin-right: 10px;
+            background-color: #e5e7eb;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #4b5563;
+            flex-shrink: 0;
+        }
+        
+        .checklist-text {
+            flex: 1;
+        }
+        
+        .schedule-item {
+            display: flex;
+            margin-bottom: 20px;
+        }
+        
+        .schedule-time {
+            width: 100px;
+            flex-shrink: 0;
+            font-weight: 600;
+            color: #1e40af;
+        }
+        
+        .schedule-content {
+            flex: 1;
+            padding-left: 15px;
+            border-left: 2px solid #e5e7eb;
+        }
+        
+        .schedule-title {
+            font-weight: 600;
+            margin-bottom: 5px;
+        }
+        
+        .weather-forecast {
+            display: flex;
+            background-color: #f0f7ff;
+            border-radius: 8px;
+            padding: 15px;
+            margin: 25px 0;
+            align-items: center;
+        }
+        
+        .weather-icon {
+            width: 60px;
+            height: 60px;
+            margin-right: 20px;
+        }
+        
+        .weather-details {
+            flex: 1;
+        }
+        
+        .weather-temp {
+            font-size: 22px;
+            font-weight: 600;
+            color: #1e40af;
+        }
+        
+        .tips-container {
+            background-color: #f3f4f6;
+            border-radius: 8px;
+            padding: 20px;
+            margin: 30px 0;
+        }
+        
+        .tip-item {
+            margin-bottom: 15px;
+        }
+        
+        .tip-title {
+            font-weight: 600;
+            color: #1e40af;
+            margin-bottom: 5px;
+        }
+        
+        .social-icons {
+            margin-top: 20px;
+        }
+        
+        .social-icons a {
+            display: inline-block;
+            margin: 0 5px;
+        }
+        
+        .social-icons img {
+            width: 24px;
+            height: 24px;
+        }
+        
+        @media only screen and (max-width: 600px) {
+            .email-container {
+                width: 100%;
+                border-radius: 0;
+            }
+            
+            .email-header, .email-body, .email-footer {
+                padding: 20px;
+            }
+            
+            h1 {
+                font-size: 22px;
+            }
+            
+            p {
+                font-size: 15px;
+            }
+            
+            .button, .button-secondary {
+                display: block;
+                font-size: 15px;
+            }
+            
+            .trip-banner {
+                height: 150px;
+            }
+            
+            .schedule-item {
+                flex-direction: column;
+            }
+            
+            .schedule-time {
+                width: 100%;
+                margin-bottom: 5px;
+            }
+            
+            .schedule-content {
+                padding-left: 10px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div style="padding: 20px;">
+        <table class="email-container" width="100%" cellpadding="0" cellspacing="0" role="presentation" style="max-width: 600px; margin: 0 auto; background-color: #ffffff; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);">
+            <!-- Header -->
+            <tr>
+                <td class="email-header" style="background-color: #3b82f6; padding: 30px; text-align: center;">
+                    <img src="{{logoUrl}}" alt="Logo Traveler" width="120" style="width: 120px; height: auto;">
+                </td>
+            </tr>
+            
+            <!-- Body -->
+            <tr>
+                <td class="email-body" style="padding: 40px 30px; line-height: 1.6;">
+                    <h1 style="color: #1e40af; margin-top: 0; margin-bottom: 20px; font-weight: 600; font-size: 24px;">Votre voyage à destination de {{tripDestination}} commence demain !</h1>
+                    
+                    <p style="margin: 0 0 20px; font-size: 16px;">Bonjour {{userName}},</p>
+                    
+                    <p style="margin: 0 0 20px; font-size: 16px;">Préparez-vous ! Votre voyage à destination de <strong>{{tripDestination}}</strong> commence demain. Voici un aperçu de votre programme et quelques conseils pour voyager l'esprit tranquille.</p>
+                    
+                    <!-- Trip Summary -->
+                    <div class="trip-summary" style="background-color: #f3f4f6; padding: 20px; border-radius: 8px; margin: 20px 0;">
+                        <div class="trip-info-item" style="display: flex; margin-bottom: 12px;">
+                            <span style="width: 20px; margin-right: 10px;">📍</span>
+                            <div>
+                                <strong>Destination :</strong> {{tripDestination}}
+                            </div>
+                        </div>
+                        <div class="trip-info-item" style="display: flex; margin-bottom: 12px;">
+                            <span style="width: 20px; margin-right: 10px;">📅</span>
+                            <div>
+                                <strong>Dates :</strong> du {{tripStartDate}} au {{tripEndDate}}
+                            </div>
+                        </div>
+                        <div class="trip-info-item" style="display: flex; margin-bottom: 12px;">
+                            <span style="width: 20px; margin-right: 10px;">🏨</span>
+                            <div>
+                                <strong>Première nuit :</strong> {{firstLodgingName}} - {{firstLodgingAddress}}
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- First Day Schedule -->
+                    <h2 style="color: #1e40af; margin-top: 30px; margin-bottom: 15px; font-weight: 600; font-size: 20px;">Votre programme du premier jour</h2>
+                    
+                    <div>
+                        {{#if hasFirstDayTransport}}
+                        <div class="schedule-item" style="display: flex; margin-bottom: 20px;">
+                            <div class="schedule-time" style="width: 100px; flex-shrink: 0; font-weight: 600; color: #1e40af;">
+                                {{firstTransportTime}}
+                            </div>
+                            <div class="schedule-content" style="flex: 1; padding-left: 15px; border-left: 2px solid #e5e7eb;">
+                                <div class="schedule-title" style="font-weight: 600; margin-bottom: 5px;">{{firstTransportType}} pour {{tripDestination}}</div>
+                                <div>{{firstTransportFrom}} → {{firstTransportTo}}</div>
+                                {{#if firstTransportCode}}
+                                <div style="margin-top: 5px; font-family: monospace; color: #4b5563;">Confirmation : {{firstTransportCode}}</div>
+                                {{/if}}
+                            </div>
+                        </div>
+                        {{/if}}
+                        
+                        {{#if hasCheckIn}}
+                        <div class="schedule-item" style="display: flex; margin-bottom: 20px;">
+                            <div class="schedule-time" style="width: 100px; flex-shrink: 0; font-weight: 600; color: #1e40af;">
+                                {{checkInTime}}
+                            </div>
+                            <div class="schedule-content" style="flex: 1; padding-left: 15px; border-left: 2px solid #e5e7eb;">
+                                <div class="schedule-title" style="font-weight: 600; margin-bottom: 5px;">Arrivée : {{firstLodgingName}}</div>
+                                <div>{{firstLodgingAddress}}</div>
+                                {{#if firstLodgingCode}}
+                                <div style="margin-top: 5px; font-family: monospace; color: #4b5563;">Confirmation : {{firstLodgingCode}}</div>
+                                {{/if}}
+                            </div>
+                        </div>
+                        {{/if}}
+                        
+                        {{#if hasFirstDayActivity}}
+                        <div class="schedule-item" style="display: flex; margin-bottom: 20px;">
+                            <div class="schedule-time" style="width: 100px; flex-shrink: 0; font-weight: 600; color: #1e40af;">
+                                {{firstActivityTime}}
+                            </div>
+                            <div class="schedule-content" style="flex: 1; padding-left: 15px; border-left: 2px solid #e5e7eb;">
+                                <div class="schedule-title" style="font-weight: 600; margin-bottom: 5px;">{{firstActivityName}}</div>
+                                <div>{{firstActivityLocation}}</div>
+                                {{#if firstActivityCode}}
+                                <div style="margin-top: 5px; font-family: monospace; color: #4b5563;">Confirmation : {{firstActivityCode}}</div>
+                                {{/if}}
+                            </div>
+                        </div>
+                        {{/if}}
+                    </div>
+                    
+                    <!-- Weather Forecast -->
+                    {{#if hasWeather}}
+                    <div class="weather-forecast" style="display: flex; background-color: #f0f7ff; border-radius: 8px; padding: 15px; margin: 25px 0; align-items: center;">
+                        <div style="font-size: 48px; margin-right: 20px;">{{weatherIcon}}</div>
+                        <div class="weather-details" style="flex: 1;">
+                            <div class="weather-temp" style="font-size: 22px; font-weight: 600; color: #1e40af;">{{weatherTemp}}°C</div>
+                            <div style="font-size: 14px; color: #4b5563;">Max. : {{weatherTempMax}}°C · Min. : {{weatherTempMin}}°C</div>
+                            <div>{{weatherCondition}} demain ({{tripDestination}})</div>
+                            <div style="font-size: 14px; color: #4b5563; margin-top: 5px;">Prévoyez des vêtements adaptés à cette météo</div>
+                        </div>
+                    </div>
+                    {{/if}}
+                    
+                    <!-- Last-Minute Preparation Tips -->
+                    <h2 style="color: #1e40af; margin-top: 30px; margin-bottom: 15px; font-weight: 600; font-size: 20px;">Conseils de dernière minute</h2>
+                    
+                    <div class="tips-container" style="background-color: #f3f4f6; border-radius: 8px; padding: 20px; margin: 30px 0;">
+                        <div class="tip-item" style="margin-bottom: 15px;">
+                            <div class="tip-title" style="font-weight: 600; color: #1e40af; margin-bottom: 5px;">Téléchargez vos cartes d'embarquement</div>
+                            <div>La plupart des compagnies aériennes ouvrent l'enregistrement en ligne 24 heures avant le départ. Téléchargez vos cartes d'embarquement pour éviter les files d'attente à l'aéroport.</div>
+                        </div>
+                        
+                        <div class="tip-item" style="margin-bottom: 15px;">
+                            <div class="tip-title" style="font-weight: 600; color: #1e40af; margin-bottom: 5px;">Rechargez vos appareils</div>
+                            <div>Assurez-vous que votre téléphone, votre tablette, votre appareil photo et vos autres appareils sont complètement chargés avant le départ.</div>
+                        </div>
+                        
+                        <div class="tip-item" style="margin-bottom: 15px;">
+                            <div class="tip-title" style="font-weight: 600; color: #1e40af; margin-bottom: 5px;">Vérifiez vos documents</div>
+                            <div>Vérifiez que votre passeport, votre pièce d'identité, votre assurance voyage et vos autres documents importants sont dans vos bagages et faciles d'accès.</div>
+                        </div>
+                        
+                        <div class="tip-item" style="margin-bottom: 15px;">
+                            <div class="tip-title" style="font-weight: 600; color: #1e40af; margin-bottom: 5px;">Téléchargez des cartes hors ligne</div>
+                            <div>Enregistrez la carte de votre destination pour la consulter hors ligne, au cas où vous n'auriez pas d'accès à Internet à l'arrivée.</div>
+                        </div>
+                        
+                        <div class="tip-item" style="margin-bottom: 0;">
+                            <div class="tip-title" style="font-weight: 600; color: #1e40af; margin-bottom: 5px;">Enregistrez votre voyage pour y accéder hors ligne</div>
+                            <div>Utilisez le mode hors ligne de Traveler pour retrouver tous les détails de votre voyage sans connexion Internet.</div>
+                        </div>
+                    </div>
+                    
+                    <!-- Essential Checklist -->
+                    <h2 style="color: #1e40af; margin-top: 30px; margin-bottom: 15px; font-weight: 600; font-size: 20px;">Checklist de dernière minute</h2>
+                    
+                    <div class="checklist-section" style="margin: 30px 0;">
+                        <div class="checklist-item" style="display: flex; align-items: flex-start; margin-bottom: 12px;">
+                            <div class="checklist-icon" style="width: 24px; height: 24px; margin-right: 10px; background-color: #e5e7eb; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #4b5563; flex-shrink: 0;">
+                                ✓
+                            </div>
+                            <div class="checklist-text" style="flex: 1;">
+                                <strong>Passeport et pièces d'identité</strong> - Vérifiez qu'ils sont valides et rangés en lieu sûr
+                            </div>
+                        </div>
+                        
+                        <div class="checklist-item" style="display: flex; align-items: flex-start; margin-bottom: 12px;">
+                            <div class="checklist-icon" style="width: 24px; height: 24px; margin-right: 10px; background-color: #e5e7eb; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #4b5563; flex-shrink: 0;">
+                                ✓
+                            </div>
+                            <div class="checklist-text" style="flex: 1;">
+                                <strong>Assurance voyage</strong> - Imprimez-la ou gardez-en une copie numérique
+                            </div>
+                        </div>
+                        
+                        <div class="checklist-item" style="display: flex; align-items: flex-start; margin-bottom: 12px;">
+                            <div class="checklist-icon" style="width: 24px; height: 24px; margin-right: 10px; background-color: #e5e7eb; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #4b5563; flex-shrink: 0;">
+                                ✓
+                            </div>
+                            <div class="checklist-text" style="flex: 1;">
+                                <strong>Monnaie locale</strong> - Prévoyez un peu d'espèces en monnaie locale pour les premières dépenses
+                            </div>
+                        </div>
+                        
+                        <div class="checklist-item" style="display: flex; align-items: flex-start; margin-bottom: 12px;">
+                            <div class="checklist-icon" style="width: 24px; height: 24px; margin-right: 10px; background-color: #e5e7eb; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #4b5563; flex-shrink: 0;">
+                                ✓
+                            </div>
+                            <div class="checklist-text" style="flex: 1;">
+                                <strong>Chargeur et adaptateur</strong> - Vérifiez s'il vous faut un adaptateur de voyage pour votre destination
+                            </div>
+                        </div>
+                        
+                        <div class="checklist-item" style="display: flex; align-items: flex-start; margin-bottom: 12px;">
+                            <div class="checklist-icon" style="width: 24px; height: 24px; margin-right: 10px; background-color: #e5e7eb; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #4b5563; flex-shrink: 0;">
+                                ✓
+                            </div>
+                            <div class="checklist-text" style="flex: 1;">
+                                <strong>Médicaments indispensables</strong> - Gardez-les en bagage à main, pas en soute
+                            </div>
+                        </div>
+                        
+                        <div class="checklist-item" style="display: flex; align-items: flex-start; margin-bottom: 0;">
+                            <div class="checklist-icon" style="width: 24px; height: 24px; margin-right: 10px; background-color: #e5e7eb; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #4b5563; flex-shrink: 0;">
+                                ✓
+                            </div>
+                            <div class="checklist-text" style="flex: 1;">
+                                <strong>Prévenez votre banque</strong> - Indiquez-lui vos dates de voyage pour éviter un blocage de carte
+                            </div>
+                        </div>
+                    </div>
+                    
+                    {{#if hasChecklists}}
+                    <p style="margin: 0 0 20px; font-size: 16px;">Consultez les checklists complètes de votre voyage dans l'application pour vous assurer de n'avoir rien oublié d'important !</p>
+                    {{/if}}
+                    
+                    <!-- Buttons -->
+                    <div style="text-align: center; margin: 30px 0;">
+                        <a href="{{tripLink}}" class="button" style="display: inline-block; background-color: #3b82f6; color: #ffffff; font-weight: 600; font-size: 16px; text-decoration: none; padding: 12px 30px; border-radius: 6px; margin: 0 10px 10px 0; text-align: center;">Voir le voyage</a>
+                        <a href="{{offlineLink}}" class="button-secondary" style="display: inline-block; background-color: #ffffff; color: #3b82f6; font-weight: 600; font-size: 16px; text-decoration: none; padding: 11px 29px; border-radius: 6px; margin: 0 0 10px 10px; text-align: center; border: 1px solid #3b82f6;">Enregistrer hors ligne</a>
+                    </div>
+                    
+                    <p style="margin: 30px 0 0; font-size: 16px;">Excellent voyage !<br>L'équipe Traveler</p>
+                </td>
+            </tr>
+            
+            <!-- Footer -->
+            <tr>
+                <td class="email-footer" style="background-color: #f3f4f6; padding: 20px 30px; font-size: 12px; color: #6b7280; text-align: center;">
+                    <p style="margin: 0 0 10px; font-size: 12px;">© 2025 Traveler. Tous droits réservés.</p>
+                    <p style="margin: 0 0 10px; font-size: 12px;">Cet e-mail a été envoyé à {{userEmail}}</p>
+                </td>
+            </tr>
+        </table>
+    </div>
+</body>
+</html>

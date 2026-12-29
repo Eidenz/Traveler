@@ -8,6 +8,7 @@ const upload = require('../utils/fileUpload');
 const bcrypt = require('bcrypt');
 const { signSessionToken } = require('../controllers/authController');
 const { disconnectUser } = require('../utils/socketService');
+const { normalizeLanguage } = require('../utils/emailI18n');
 const fs = require('fs');
 const path = require('path');
 
@@ -22,7 +23,7 @@ router.get('/profile', (req, res) => {
     const userId = req.user.id;
 
     // Get user without password, include receiveEmails
-    const user = db.prepare('SELECT id, name, email, profile_image, receiveEmails, home_currency_code, created_at FROM users WHERE id = ?').get(userId);
+    const user = db.prepare('SELECT id, name, email, profile_image, receiveEmails, home_currency_code, language, created_at FROM users WHERE id = ?').get(userId);
 
     if (!user) {
       return res.status(404).json({ message: 'User not found' });
@@ -127,6 +128,29 @@ router.put(
     }
   }
 );
+
+// The language the user reads the app in. The client reports it when it
+// changes; emails sent to this user are then written in it.
+//
+// `if_unset` records it only for an account that has none yet: a device that
+// merely signs in must not override what the user picked on another one.
+router.put('/language', (req, res) => {
+  try {
+    if (typeof req.body.language !== 'string' || !req.body.language.trim()) {
+      return res.status(400).json({ message: 'A language is required' });
+    }
+    const language = normalizeLanguage(req.body.language);
+    const sql = req.body.if_unset
+      ? 'UPDATE users SET language = COALESCE(language, ?) WHERE id = ?'
+      : 'UPDATE users SET language = ? WHERE id = ?';
+    db.prepare(sql).run(language, req.user.id);
+    const stored = db.prepare('SELECT language FROM users WHERE id = ?').get(req.user.id);
+    return res.status(200).json({ language: stored.language });
+  } catch (error) {
+    console.error('Update language error:', error);
+    return res.status(500).json({ message: 'Server error' });
+  }
+});
 
 // Change password
 router.put(

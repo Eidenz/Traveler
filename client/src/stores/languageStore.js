@@ -1,6 +1,7 @@
 // client/src/stores/languageStore.js
 import { create } from 'zustand';
 import i18n from '../i18n';
+import { reportLanguageChoice } from '../utils/languageSync';
 
 const useLanguageStore = create((set) => ({
   // What i18n actually resolved to ('fr', not 'fr-FR')
@@ -10,6 +11,8 @@ const useLanguageStore = create((set) => ({
     i18n.changeLanguage(language);
     localStorage.setItem('language', language);
     set({ language });
+    // Emails follow the language picked here
+    reportLanguageChoice(language);
   }
 }));
 

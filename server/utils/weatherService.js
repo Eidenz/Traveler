@@ -122,6 +122,7 @@ const getWeatherForDate = async (latitude, longitude, date) => {
             tempMin: Math.round(tempMin),
             condition: conditionInfo.condition,
             icon: conditionInfo.icon,
+            code: weatherCode,
         };
     } catch (error) {
         console.error('Weather fetch error:', error.message);

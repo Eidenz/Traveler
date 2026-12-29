@@ -8,7 +8,6 @@ const {
 } = require('../utils/itemParticipants');
 const { validationResult } = require('express-validator');
 const { queueNotificationsForTripMembers } = require('../utils/emailQueueService');
-const { formatEmailDate } = require('../utils/emailService');
 const { emitToTrip } = require('../utils/socketService');
 const path = require('path'); // Import path
 const fs = require('fs'); // Import fs
@@ -146,8 +145,9 @@ const createLodging = (req, res) => {
     const updateData = {
       lodgingName: name,
       lodgingAddress: address || 'N/A',
-      lodgingCheckIn: formatEmailDate(check_in),
-      lodgingCheckOut: formatEmailDate(check_out),
+      // raw days; formatted in each recipient's language when the digest is sent
+      lodgingCheckIn: check_in,
+      lodgingCheckOut: check_out,
       lodgingCode: confirmation_code || '',
       lodgingImage: bannerImage ? `${process.env.FRONTEND_URL}${bannerImage}` : null
     };

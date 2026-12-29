@@ -1,6 +1,7 @@
 // server/utils/emailQueueService.js
 const { db } = require('../db/database');
-const { sendEmail } = require('./emailService');
+const { sendEmail, formatEmailDate } = require('./emailService');
+const { tr, transportType } = require('./emailI18n');
 
 // Queue duration in milliseconds (default: 1 hour)
 const QUEUE_DURATION_MS = parseInt(process.env.EMAIL_QUEUE_DURATION_MS) || 60 * 60 * 1000;
@@ -82,7 +83,8 @@ const queueNotificationsForTripMembers = (tripId, updaterId, updateType, updateD
         const enrichedData = {
             ...updateData,
             tripName: tripInfo.name,
-            tripDestination: tripInfo.location || 'Unknown Destination',
+            // Left empty when unknown: the wording is chosen per recipient at send time
+            tripDestination: tripInfo.location || '',
             tripLink: `${process.env.FRONTEND_URL}/trips/${tripId}`
         };
 
@@ -132,6 +134,7 @@ const getPendingNotifications = () => {
         SELECT eq.*, 
                u.name as recipient_name, 
                u.email as recipient_email,
+               u.language as recipient_language,
                updater.name as updater_name,
                updater.profile_image as updater_avatar
         FROM email_queue eq
@@ -147,6 +150,7 @@ const getPendingNotifications = () => {
                     tripId: trip_id,
                     recipientName: notifications[0].recipient_name,
                     recipientEmail: notifications[0].recipient_email,
+                    recipientLanguage: notifications[0].recipient_language,
                     notifications: notifications.map(n => ({
                         id: n.id,
                         type: n.update_type,
@@ -194,10 +198,16 @@ const processEmailQueue = () => {
 
         for (const group of groupedNotifications) {
             const { recipientName, recipientEmail, notifications } = group;
+            // Written in the recipient's language (dates are queued raw for that)
+            const lang = group.recipientLanguage;
 
             // Get trip info from first notification
             const tripName = notifications[0].data.tripName;
-            const tripDestination = notifications[0].data.tripDestination;
+            // ('Unknown Destination' is what rows queued by older versions hold)
+            const queuedDestination = notifications[0].data.tripDestination;
+            const tripDestination = queuedDestination && queuedDestination !== 'Unknown Destination'
+                ? queuedDestination
+                : tr(lang, 'unknownDestination');
             const tripLink = notifications[0].data.tripLink;
 
             // Group by update type for the email
@@ -213,7 +223,7 @@ const processEmailQueue = () => {
             const uniqueUpdaters = [...new Set(notifications.map(n => n.updaterName))];
             const updatersText = uniqueUpdaters.length === 1
                 ? uniqueUpdaters[0]
-                : `${uniqueUpdaters.slice(0, -1).join(', ')} and ${uniqueUpdaters[uniqueUpdaters.length - 1]}`;
+                : `${uniqueUpdaters.slice(0, -1).join(', ')} ${tr(lang, 'and')} ${uniqueUpdaters[uniqueUpdaters.length - 1]}`;
 
             // Prepare email data for batched template
             const emailData = {
@@ -231,9 +241,9 @@ const processEmailQueue = () => {
                 activitiesCount: activities.length,
                 activities: activities.map(a => ({
                     name: a.data.activityName,
-                    date: a.data.activityDate,
+                    date: formatEmailDate(a.data.activityDate, lang),
                     time: a.data.activityTime || '',
-                    location: a.data.activityLocation || 'N/A',
+                    location: a.data.activityLocation && a.data.activityLocation !== 'N/A' ? a.data.activityLocation : tr(lang, 'notAvailable'),
                     addedBy: a.updaterName
                 })),
 
@@ -241,11 +251,11 @@ const processEmailQueue = () => {
                 hasTransportation: transportation.length > 0,
                 transportationCount: transportation.length,
                 transportationItems: transportation.map(t => ({
-                    type: t.data.transportType,
+                    type: transportType(lang, t.data.transportType),
                     company: t.data.transportCompany || '',
                     from: t.data.transportFrom,
                     to: t.data.transportTo,
-                    date: t.data.transportDate,
+                    date: formatEmailDate(t.data.transportDate, lang),
                     time: t.data.transportTime || '',
                     addedBy: t.updaterName
                 })),
@@ -255,9 +265,9 @@ const processEmailQueue = () => {
                 lodgingCount: lodging.length,
                 lodgingItems: lodging.map(l => ({
                     name: l.data.lodgingName,
-                    address: l.data.lodgingAddress || 'N/A',
-                    checkIn: l.data.lodgingCheckIn,
-                    checkOut: l.data.lodgingCheckOut,
+                    address: l.data.lodgingAddress && l.data.lodgingAddress !== 'N/A' ? l.data.lodgingAddress : tr(lang, 'notAvailable'),
+                    checkIn: formatEmailDate(l.data.lodgingCheckIn, lang),
+                    checkOut: formatEmailDate(l.data.lodgingCheckOut, lang),
                     addedBy: l.updaterName
                 })),
 
@@ -277,14 +287,15 @@ const processEmailQueue = () => {
 
             // Send the batched email
             const subject = totalUpdates === 1
-                ? `Update on trip "${tripName}": New ${notifications[0].type.charAt(0).toUpperCase() + notifications[0].type.slice(1)} Added`
-                : `${totalUpdates} updates on trip "${tripName}"`;
+                ? tr(lang, 'subject.digestOne', { trip: tripName, what: tr(lang, `added.${notifications[0].type}`) })
+                : tr(lang, 'subject.digestMany', { trip: tripName, count: totalUpdates });
 
             sendEmail(
                 recipientEmail,
                 subject,
                 'trip-update-batched-template',
-                emailData
+                emailData,
+                { language: lang }
             );
 
             // Delete processed notifications

@@ -10,6 +10,7 @@
 const crypto = require('crypto');
 const { db } = require('../db/database');
 const { sendEmail } = require('./emailService');
+const { tr } = require('./emailI18n');
 
 // Confirmation needs working outgoing mail. EMAIL_VERIFICATION=on|off forces
 // it; left unset it follows whether an SMTP host is configured — an instance
@@ -48,13 +49,14 @@ const sendVerificationEmail = (user) => {
 
   sendEmail(
     user.email,
-    'Confirm your email address for Traveler',
+    tr(user.language, 'subject.verify'),
     'email-verification-template',
     {
       userName: user.name,
       userEmail: user.email,
       verifyLink: `${process.env.FRONTEND_URL}/verify-email/${token}`,
-    }
+    },
+    { language: user.language }
   );
 };
 
