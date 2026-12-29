@@ -21,9 +21,14 @@ const SettlementCard = ({ settlement, toHome, canEdit, currentUserId, onMarkPaid
   }
 
   const cur = settlement.currency || '$';
-  const fmt = (n) => `${cur}${n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  // Decimal places of the budget's currency, from the server (0 for yen —
+  // "¥3,333.33" is not an amount anyone can pay)
+  const digits = settlement.decimals ?? 2;
+  const fmt = (n) => `${cur}${n.toLocaleString(undefined, { minimumFractionDigits: digits, maximumFractionDigits: digits })}`;
   const myBalance = settlement.balances.find((b) => b.user_id === currentUserId);
-  const iOwe = myBalance && myBalance.net < -0.009;
+  // Balances are exact (whole minor units on the server), so any negative
+  // balance is a real debt and zero means settled
+  const iOwe = !!myBalance && myBalance.net < 0;
   const ratio = settlement.progress?.ratio ?? 1;
   const allSettled = settlement.transfers.length === 0;
   const open = userToggled ?? iOwe;

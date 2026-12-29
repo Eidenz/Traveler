@@ -47,9 +47,9 @@ const CreateBudgetForm = ({ isOpen, onClose, onSubmit, budget, currencyChoices =
     const codes = ['currency_code'];
     setFormData({
       ...formData,
-      [name]: name === 'total_amount'
-        ? parseFloat(value) || ''
-        : codes.includes(name) ? value.toUpperCase().slice(0, 3) : value
+      // The amount stays as typed until submit (converting per keystroke
+      // rewrote the field mid-typing)
+      [name]: codes.includes(name) ? value.toUpperCase().slice(0, 3) : value
     });
   };
 
@@ -57,11 +57,12 @@ const CreateBudgetForm = ({ isOpen, onClose, onSubmit, budget, currencyChoices =
     e.preventDefault();
     
     // Validate required fields (a no-limit budget needs no amount)
-    if (!noLimit && !formData.total_amount) {
+    const amount = parseFloat(String(formData.total_amount).replace(',', '.'));
+    if (!noLimit && !(amount > 0)) {
       return;
     }
 
-    const base = noLimit ? { ...formData, total_amount: 0 } : formData;
+    const base = { ...formData, total_amount: noLimit ? 0 : amount };
     onSubmit(currencyChoices?.length
       ? { ...base, total_currency_code: totalCurrency }
       : base);
@@ -109,7 +110,10 @@ const CreateBudgetForm = ({ isOpen, onClose, onSubmit, budget, currencyChoices =
               placeholder="0.00"
               step="0.01"
               className="w-full p-3 pl-12 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500 dark:focus:ring-blue-600"
-              required
+              // Not required while hidden by "No spending limit": a required
+              // field the browser cannot show blocks the submit silently
+              required={!noLimit}
+              min="0"
             />
           </div>
           {currencyChoices?.length > 1 && (

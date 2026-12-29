@@ -15,13 +15,15 @@ const getTripMemberIds = (tripId) =>
  * Returns { paidBy, splitIds } (both null when not participating in
  * settlement) or `false` when the payer/participants aren't trip members.
  */
-const resolveSettlementFields = (body, tripId) => {
+const resolveSettlementFields = (body, tripId, alreadyOnExpense = []) => {
   const rawPaidBy = body.paid_by;
   if (rawPaidBy === undefined || rawPaidBy === null || rawPaidBy === '') {
     return { paidBy: null, splitIds: null };
   }
   const paidBy = parseInt(rawPaidBy, 10);
-  const members = new Set(getTripMemberIds(tripId));
+  // Trip members, plus whoever is already on this expense: someone removed
+  // from the trip since must not make the expense impossible to edit
+  const members = new Set([...getTripMemberIds(tripId), ...alreadyOnExpense]);
   if (Number.isNaN(paidBy) || !members.has(paidBy)) return false;
 
   let splitIds = Array.isArray(body.split_user_ids) ? body.split_user_ids.map(Number) : [];
@@ -321,7 +323,7 @@ const addExpense = (req, res) => {
       .get(budgetId).total || 0;
 
     // Emit socket event for real-time updates
-    emitToTrip(budget.trip_id, 'expense:created', { expense, totalSpent, budgetId });
+    emitToTrip(budget.trip_id, 'expense:created', { expense, totalSpent, budgetId: Number(budgetId) });
 
     return res.status(201).json({
       message: 'Expense added successfully',
@@ -363,7 +365,10 @@ const updateExpense = (req, res) => {
     // Settlement fields: absent keeps current, '' clears the payer
     let paidBy = expense.paid_by;
     if (req.body.paid_by !== undefined) {
-      const settlement = resolveSettlementFields(req.body, budget.trip_id);
+      const onExpense = db.prepare('SELECT user_id FROM expense_splits WHERE expense_id = ?')
+        .all(expenseId).map((r) => r.user_id);
+      if (expense.paid_by) onExpense.push(expense.paid_by);
+      const settlement = resolveSettlementFields(req.body, budget.trip_id, onExpense);
       if (settlement === false) {
         return res.status(400).json({ message: 'Payer and participants must be trip members' });
       }
@@ -393,7 +398,8 @@ const updateExpense = (req, res) => {
 
     update.run(
       name || expense.name,
-      amount || expense.amount,
+      // 0 is a valid amount; only an absent field keeps the old one
+      amount !== undefined && amount !== null && amount !== '' ? amount : expense.amount,
       category || expense.category,
       date || expense.date,
       notes !== undefined ? notes : expense.notes,
@@ -458,7 +464,7 @@ const deleteExpense = (req, res) => {
 
     // Emit socket event for real-time updates
     if (budget) {
-      emitToTrip(budget.trip_id, 'expense:deleted', { expenseId, totalSpent, budgetId });
+      emitToTrip(budget.trip_id, 'expense:deleted', { expenseId: Number(expenseId), totalSpent, budgetId });
     }
 
     return res.status(200).json({
@@ -497,6 +503,11 @@ const deleteBudget = (req, res) => {
       // Delete all expenses for this budget
       db.prepare('DELETE FROM expenses WHERE budget_id = ?').run(budgetId);
 
+      // Recorded "A paid B" payments settle THESE expenses. Left behind, they
+      // would show up as debts in the opposite direction in any budget
+      // created for the trip afterwards.
+      db.prepare('DELETE FROM settlement_payments WHERE trip_id = ?').run(tripId);
+
       // Delete the budget
       db.prepare('DELETE FROM budgets WHERE id = ?').run(budgetId);
 
@@ -504,7 +515,7 @@ const deleteBudget = (req, res) => {
       db.prepare('COMMIT').run();
 
       // Emit socket event for real-time updates
-      emitToTrip(tripId, 'budget:deleted', { budgetId });
+      emitToTrip(tripId, 'budget:deleted', { budgetId: Number(budgetId) });
 
       return res.status(200).json({
         message: 'Budget deleted successfully'
@@ -520,6 +531,17 @@ const deleteBudget = (req, res) => {
   }
 };
 
+/** Decimal places of a currency: 0 for JPY, 2 for EUR, 3 for KWD. */
+const currencyDecimals = (code) => {
+  if (!isValidCode(code)) return 2;
+  try {
+    return new Intl.NumberFormat('en', { style: 'currency', currency: code })
+      .resolvedOptions().maximumFractionDigits;
+  } catch {
+    return 2;
+  }
+};
+
 /**
  * Who-owes-whom for a trip's shared expenses. Only expenses with a payer
  * participate; each participant owes amount/participants to the payer
@@ -529,28 +551,48 @@ const deleteBudget = (req, res) => {
 const computeSettlement = (tripId) => {
     const budget = db.prepare('SELECT * FROM budgets WHERE trip_id = ?').get(tripId);
     if (!budget) {
-      return { balances: [], transfers: [], payments: [], progress: { total: 0, remaining: 0, ratio: 1 }, currency: '$', currency_code: null };
+      return { balances: [], transfers: [], payments: [], progress: { total: 0, remaining: 0, ratio: 1 }, currency: '$', currency_code: null, decimals: 2 };
     }
+
+    // All arithmetic is done in whole minor units (cents; whole yen for JPY)
+    // so the balances add up to exactly zero. Splitting in floating point and
+    // rounding each person separately left a cent that nobody could settle —
+    // "you owe 0.01" for ever, next to "all settled".
+    const decimals = currencyDecimals(budget.currency_code);
+    const factor = 10 ** decimals;
+    const toMinor = (amount) => Math.round(Number(amount) * factor);
+    const fromMinor = (minor) => minor / factor;
 
     const expenses = attachSplits(
       db.prepare('SELECT * FROM expenses WHERE budget_id = ? AND paid_by IS NOT NULL').all(budget.id)
     );
 
-    const balances = new Map(); // userId -> net; positive = is owed money
+    const balances = new Map(); // userId -> net minor units; positive = is owed money
+    const add = (userId, minor) => balances.set(userId, (balances.get(userId) || 0) + minor);
     for (const e of expenses) {
-      if (e.split_user_ids.length === 0) continue;
-      const share = e.amount / e.split_user_ids.length;
-      balances.set(e.paid_by, (balances.get(e.paid_by) || 0) + e.amount);
-      for (const uid of e.split_user_ids) {
-        balances.set(uid, (balances.get(uid) || 0) - share);
-      }
+      const participants = [...e.split_user_ids].sort((a, b) => a - b);
+      const n = participants.length;
+      if (n === 0) continue;
+      const total = toMinor(e.amount);
+      const base = Math.trunc(total / n);
+      // The units that do not divide evenly go to consecutive participants,
+      // starting at a position that varies per expense so it is not always
+      // the same person who carries the extra cent.
+      const extra = total - base * n;           // same sign as total, |extra| < n
+      const step = Math.sign(extra);
+      const start = e.id % n;
+      add(e.paid_by, total);
+      participants.forEach((uid, index) => {
+        const offset = (index - start + n) % n;
+        add(uid, -(base + (offset < Math.abs(extra) ? step : 0)));
+      });
     }
 
-    // Total debt before recorded payments — the denominator of the
-    // settle-up progress bar
+    // Total debt before any payments: the denominator for the progress bar
     const totalDebt = [...balances.values()].reduce((sum, n) => sum + Math.max(0, -n), 0);
 
-    // Recorded payments ("A paid B") net against the balances
+    // Recorded payments move the balances toward zero: paying reduces the
+    // payer's debt and the receiver's credit
     const payments = db.prepare(`
       SELECT sp.*, uf.name as from_name, ut.name as to_name, uc.name as created_by_name
       FROM settlement_payments sp
@@ -561,8 +603,9 @@ const computeSettlement = (tripId) => {
       ORDER BY sp.created_at DESC
     `).all(tripId);
     for (const pmt of payments) {
-      balances.set(pmt.from_user, (balances.get(pmt.from_user) || 0) + pmt.amount);
-      balances.set(pmt.to_user, (balances.get(pmt.to_user) || 0) - pmt.amount);
+      const amount = toMinor(pmt.amount);
+      add(pmt.from_user, amount);
+      add(pmt.to_user, -amount);
     }
 
     const members = db.prepare(`
@@ -570,14 +613,14 @@ const computeSettlement = (tripId) => {
     `).all(tripId);
     const nameOf = new Map(members.map(m => [m.id, m.name]));
 
-    const round2 = (n) => Math.round(n * 100) / 100;
-    const balanceList = [...balances.entries()]
-      .map(([user_id, net]) => ({ user_id, name: nameOf.get(user_id) || 'Former member', net: round2(net) }))
-      .filter(b => Math.abs(b.net) >= 0.01)
-      .sort((a, b) => b.net - a.net);
+    const open = [...balances.entries()]
+      .filter(([, minor]) => minor !== 0)
+      .map(([user_id, minor]) => ({ user_id, name: nameOf.get(user_id) || 'Former member', minor }))
+      .sort((a, b) => b.minor - a.minor);
 
-    const debtors = balanceList.filter(b => b.net < 0).map(b => ({ ...b, owes: -b.net }));
-    const creditors = balanceList.filter(b => b.net > 0).map(b => ({ ...b, owed: b.net }));
+    // Greedy matching: largest debtor pays largest creditor
+    const debtors = open.filter(b => b.minor < 0).map(b => ({ ...b, owes: -b.minor }));
+    const creditors = open.filter(b => b.minor > 0).map(b => ({ ...b, owed: b.minor }));
     const transfers = [];
     let i = 0, j = 0;
     while (i < debtors.length && j < creditors.length) {
@@ -585,26 +628,28 @@ const computeSettlement = (tripId) => {
       transfers.push({
         from: debtors[i].user_id, from_name: debtors[i].name,
         to: creditors[j].user_id, to_name: creditors[j].name,
-        amount: round2(pay),
+        amount: fromMinor(pay),
       });
       debtors[i].owes -= pay;
       creditors[j].owed -= pay;
-      if (debtors[i].owes < 0.01) i++;
-      if (creditors[j].owed < 0.01) j++;
+      if (debtors[i].owes === 0) i++;
+      if (creditors[j].owed === 0) j++;
     }
 
-    const remaining = balanceList.reduce((sum, b) => sum + Math.max(0, -b.net), 0);
-    const progress = totalDebt > 0.01
+    const remaining = open.reduce((sum, b) => sum + Math.max(0, -b.minor), 0);
+    const progress = totalDebt > 0
       ? Math.min(1, Math.max(0, (totalDebt - remaining) / totalDebt))
       : 1;
 
     return {
-      balances: balanceList,
+      balances: open.map(({ user_id, name, minor }) => ({ user_id, name, net: fromMinor(minor) })),
       transfers,
       payments,
-      progress: { total: round2(totalDebt), remaining: round2(remaining), ratio: progress },
+      progress: { total: fromMinor(totalDebt), remaining: fromMinor(remaining), ratio: progress },
       currency: budget.currency || '$',
       currency_code: budget.currency_code || null,
+      // How many decimal places amounts in this currency have (0 for JPY)
+      decimals,
     };
 };
 
@@ -638,15 +683,22 @@ const addSettlementPayment = (req, res) => {
     if (Number.isNaN(from) || Number.isNaN(to) || from === to || !(amt > 0)) {
       return res.status(400).json({ message: 'Invalid payment' });
     }
-    const members = new Set(getTripMemberIds(tripId));
-    if (!members.has(from) || !members.has(to)) {
-      return res.status(400).json({ message: 'Payer and receiver must be trip members' });
+    // Current members, plus anyone who still has an open balance here: a
+    // person removed from the trip can still owe or be owed, and that
+    // transfer must remain settleable.
+    const allowed = new Set(getTripMemberIds(tripId));
+    computeSettlement(tripId).balances.forEach((b) => allowed.add(b.user_id));
+    if (!allowed.has(from) || !allowed.has(to)) {
+      return res.status(400).json({ message: 'Payer and receiver must be part of this trip\'s expenses' });
     }
 
     const result = db.prepare(`
       INSERT INTO settlement_payments (trip_id, from_user, to_user, amount, created_by)
       VALUES (?, ?, ?, ?, ?)
     `).run(tripId, from, to, amt, req.user.id);
+
+    // Everyone looking at the settle-up card sees it change
+    emitToTrip(tripId, 'settlement:updated', { tripId });
 
     return res.status(201).json({ id: result.lastInsertRowid });
   } catch (error) {
@@ -669,6 +721,7 @@ const deleteSettlementPayment = (req, res) => {
     if (!authorizeTrip(res, payment.trip_id, req.user.id, 'edit')) return;
 
     db.prepare('DELETE FROM settlement_payments WHERE id = ?').run(paymentId);
+    emitToTrip(payment.trip_id, 'settlement:updated', { tripId: payment.trip_id });
     return res.status(200).json({ message: 'Payment removed' });
   } catch (error) {
     console.error('Delete settlement payment error:', error);

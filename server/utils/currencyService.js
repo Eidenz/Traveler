@@ -6,6 +6,11 @@
 const { db } = require('../db/database');
 
 const RATE_TTL_MS = 24 * 60 * 60 * 1000;
+// After a failed fetch, do not ask again for a while. Every budget page load
+// used to wait out the full request timeout whenever the rate service was
+// unreachable — with a stale (or no) rate in the cache, that was every load.
+const RETRY_AFTER_FAILURE_MS = 10 * 60 * 1000;
+const lastFailure = new Map(); // 'BASE>QUOTE' -> timestamp
 const CODE_RE = /^[A-Z]{3}$/;
 
 const isValidCode = (code) => typeof code === 'string' && CODE_RE.test(code);
@@ -23,6 +28,11 @@ const getRate = async (base, quote) => {
   ).get(base, quote);
 
   if (cached && Date.now() - cached.fetched_at < RATE_TTL_MS) return cached;
+
+  const pair = `${base}>${quote}`;
+  if (Date.now() - (lastFailure.get(pair) || 0) < RETRY_AFTER_FAILURE_MS) {
+    return cached || null; // stale beats nothing
+  }
 
   try {
     const res = await fetch(
@@ -42,6 +52,7 @@ const getRate = async (base, quote) => {
     return { rate, fetched_at: Date.now() };
   } catch (error) {
     console.error(`Currency rate fetch failed (${base}->${quote}):`, error.message);
+    lastFailure.set(pair, Date.now());
     return cached || null; // stale beats nothing
   }
 };

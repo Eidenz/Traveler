@@ -200,7 +200,7 @@ const updatePersonalExpense = (req, res) => {
       return res.status(400).json({ message: 'Currency code must be a 3-letter ISO code' });
     }
     const finalExpCode = expCode === undefined ? expense.currency_code : (expCode || null);
-    db.prepare('UPDATE personal_expenses SET name = ?, amount = ?, category = ?, date = ?, notes = ?, currency_code = ? WHERE id = ?').run(name || expense.name, amount || expense.amount, category || expense.category, date || expense.date, notes !== undefined ? notes : expense.notes, finalExpCode, expenseId);
+    db.prepare('UPDATE personal_expenses SET name = ?, amount = ?, category = ?, date = ?, notes = ?, currency_code = ? WHERE id = ?').run(name || expense.name, amount !== undefined && amount !== null && amount !== '' ? amount : expense.amount, category || expense.category, date || expense.date, notes !== undefined ? notes : expense.notes, finalExpCode, expenseId);
     const updatedExpense = db.prepare('SELECT * FROM personal_expenses WHERE id = ?').get(expenseId);
     const totalSpent = db.prepare('SELECT SUM(amount) as total FROM personal_expenses WHERE personal_budget_id = ?').get(expense.personal_budget_id).total || 0;
     

@@ -13,7 +13,7 @@ import StatusBadge from '../../components/ui/StatusBadge';
 import ToggleSwitch from '../../components/ui/ToggleSwitch';
 import { budgetAPI, personalBudgetAPI, tripAPI } from '../../services/api';
 import toast from 'react-hot-toast';
-import dayjs from 'dayjs';
+import { getTripStatus as tripStatus, formatDate } from '../../utils/dateUtils';
 import { useTranslation } from 'react-i18next';
 import ExpenseForm from '../../components/budget/ExpenseForm';
 import CreateBudgetForm from '../../components/budget/CreateBudgetForm';
@@ -28,6 +28,7 @@ const BudgetDashboard = () => {
   const navigate = useNavigate();
 
   const [trips, setTrips] = useState([]);
+  const [allTrips, setAllTrips] = useState([]);
   const [selectedTrip, setSelectedTrip] = useState(null);
   const [loading, setLoading] = useState(true);
   const [showExpenseForm, setShowExpenseForm] = useState(false);
@@ -84,11 +85,17 @@ const BudgetDashboard = () => {
     try {
       const response = await tripAPI.getUserTrips();
       if (response.data.trips) {
-        setTrips(response.data.trips.filter(t => !t.archived_at));
-        // Auto-select if only one trip and no URL param
-        if (response.data.trips.length === 1 && !urlTripId) {
-          setSelectedTrip(response.data.trips[0]);
-          navigate(`/budgets/${response.data.trips[0].id}`, { replace: true });
+        const active = response.data.trips.filter(t => !t.archived_at);
+        // Archived trips are left out of the picker but still open by link
+        // (the budget card on an archived trip points here: settling up
+        // usually happens after the trip)
+        setAllTrips(response.data.trips);
+        setTrips(active);
+        // Auto-select if only one trip and no URL param — counted over the
+        // trips actually offered, not the archived ones too
+        if (active.length === 1 && !urlTripId) {
+          setSelectedTrip(active[0]);
+          navigate(`/budgets/${active[0].id}`, { replace: true });
         }
       }
     } catch (error) {
@@ -106,8 +113,8 @@ const BudgetDashboard = () => {
 
   // Handle URL-based trip selection
   useEffect(() => {
-    if (urlTripId && trips.length > 0) {
-      const trip = trips.find(t => t.id === urlTripId);
+    if (urlTripId && !loading) {
+      const trip = allTrips.find(t => t.id === urlTripId);
       if (trip) {
         setSelectedTrip(trip);
       } else {
@@ -115,7 +122,7 @@ const BudgetDashboard = () => {
         navigate('/budgets');
       }
     }
-  }, [urlTripId, trips, t, navigate]);
+  }, [urlTripId, allTrips, loading, t, navigate]);
 
   const fetchSharedBudget = useCallback(async (tripId) => {
     try {
@@ -173,6 +180,10 @@ const BudgetDashboard = () => {
     onExpenseCreate: handleBudgetChange,
     onExpenseUpdate: handleBudgetChange,
     onExpenseDelete: handleBudgetChange,
+    // Someone marked a transfer as paid (or undid it)
+    onSettlementChange: handleBudgetChange,
+    // Back after a dropped connection: reload what was missed
+    onReconnect: handleBudgetChange,
   });
 
   // Panel resize handlers
@@ -496,12 +507,7 @@ const BudgetDashboard = () => {
   // Get trip status for badge
   const getTripStatus = () => {
     if (!selectedTrip) return 'draft';
-    const now = dayjs();
-    const start = dayjs(selectedTrip.start_date);
-    const end = dayjs(selectedTrip.end_date);
-    if (now.isBefore(start)) return 'upcoming';
-    if (now.isAfter(end)) return 'completed';
-    return 'active';
+    return tripStatus(selectedTrip);
   };
 
   // Loading state
@@ -514,7 +520,7 @@ const BudgetDashboard = () => {
   }
 
   // No trips state
-  if (!trips.length) {
+  if (!trips.length && !selectedTrip && !urlTripId) {
     return (
       <div className="h-full flex items-center justify-center p-4 page-transition">
         <div className="text-center max-w-md">
@@ -538,7 +544,7 @@ const BudgetDashboard = () => {
   }
 
   // Trip selection state (when no URL param and multiple trips)
-  if (!selectedTrip && !urlTripId && trips.length > 1) {
+  if (!selectedTrip && !urlTripId) {
     return (
       <div className="h-full overflow-y-auto custom-scrollbar page-transition">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 py-8">
@@ -576,7 +582,7 @@ const BudgetDashboard = () => {
                     <h2 className="text-lg font-display font-semibold text-white">{trip.name}</h2>
                     <div className="flex items-center text-white/80 text-sm mt-1">
                       <Calendar className="w-4 h-4 mr-1.5" />
-                      {dayjs(trip.start_date).format('MMM D')} - {dayjs(trip.end_date).format('MMM D')}
+                      {formatDate(trip.start_date, 'MMM D')} - {formatDate(trip.end_date, 'MMM D')}
                     </div>
                   </div>
                 </div>
@@ -594,6 +600,15 @@ const BudgetDashboard = () => {
             ))}
           </div>
         </div>
+      </div>
+    );
+  }
+
+  // A trip addressed by URL that has not been resolved yet
+  if (!selectedTrip) {
+    return (
+      <div className="h-full flex items-center justify-center page-transition">
+        <div className="w-10 h-10 border-4 border-accent border-t-transparent rounded-full animate-spin" />
       </div>
     );
   }
@@ -766,7 +781,7 @@ const BudgetDashboard = () => {
 
               {/* Category breakdown - mobile */}
               <div className="grid grid-cols-3 gap-2">
-                {['transport', 'lodging', 'activities', 'food', 'other'].slice(0, 3).map(category => {
+                {['transport', 'lodging', 'activities', 'food', 'other'].map(category => {
                   const style = getCategoryStyle(category);
                   return (
                     <div key={category} className="bg-white dark:bg-gray-800 rounded-xl p-3 text-center">
@@ -825,7 +840,7 @@ const BudgetDashboard = () => {
                       {t('budget.noExpenses', 'No expenses yet')}
                     </div>
                   ) : (
-                    filteredExpenses.slice(0, 5).map(expense => {
+                    filteredExpenses.map(expense => {
                       const style = getCategoryStyle(expense.category);
                       return (
                         <div
@@ -841,7 +856,7 @@ const BudgetDashboard = () => {
                               {expense.name}
                             </p>
                             <p className="text-xs text-gray-500 dark:text-gray-400 flex items-center gap-1.5">
-                              {dayjs(expense.date).format('MMM D')}
+                              {formatDate(expense.date, 'MMM D')}
                               {expense.isSharedShare && (
                                 <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-300 text-[10px] font-medium">
                                   <Users className="w-2.5 h-2.5" />
@@ -899,7 +914,7 @@ const BudgetDashboard = () => {
                 </h1>
                 <div className="flex items-center gap-2 mt-1">
                   <span className="text-sm text-gray-500 dark:text-gray-400">
-                    {dayjs(selectedTrip?.start_date).format('MMM D')} - {dayjs(selectedTrip?.end_date).format('MMM D, YYYY')}
+                    {formatDate(selectedTrip?.start_date, 'MMM D')} - {formatDate(selectedTrip?.end_date, 'MMM D, YYYY')}
                   </span>
                   <StatusBadge status={getTripStatus()} size="sm" />
                 </div>
@@ -1256,7 +1271,7 @@ const BudgetDashboard = () => {
                           </div>
                           <div className="flex items-center justify-between">
                             <p className="text-sm text-gray-500 dark:text-gray-400 flex items-center gap-2">
-                              {dayjs(expense.date).format('MMM D, YYYY')} • {t(`budget.${expense.category}`, expense.category)}
+                              {formatDate(expense.date, 'MMM D, YYYY')} • {t(`budget.${expense.category}`, expense.category)}
                               {expense.isSharedShare && (
                                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-300 text-xs font-medium">
                                   <Users className="w-3 h-3" />
@@ -1302,6 +1317,12 @@ const BudgetDashboard = () => {
         isOpen={showExpenseForm}
         onClose={() => { setShowExpenseForm(false); setSelectedExpense(null); }}
         onSubmit={selectedExpense ? handleUpdateExpense : handleAddExpense}
+        // The phone layout has no per-row delete button: deleting lives here
+        onDelete={selectedExpense && currentData.canEdit ? async () => {
+          await handleDeleteExpense(selectedExpense.id);
+          setShowExpenseForm(false);
+          setSelectedExpense(null);
+        } : undefined}
         members={tripMembers}
         showSettlement={activeBudgetTab === 'shared'}
         currencyChoices={activeBudgetTab === 'personal' && personalConversion ? [

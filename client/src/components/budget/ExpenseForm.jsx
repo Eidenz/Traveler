@@ -1,6 +1,7 @@
 // client/src/components/budget/ExpenseForm.jsx
 
 import React, { useState, useEffect } from 'react';
+import { todayString } from '../../utils/dateUtils';
 import { X, Plane, Home, Compass, Coffee, Gift } from 'lucide-react';
 import Modal from '../ui/Modal';
 import Button from '../ui/Button';
@@ -9,26 +10,29 @@ import { useTranslation } from 'react-i18next';
 // currencyChoices: [{ code, symbol, label }] — when 2+ choices are given the
 // amount field grows a currency picker (personal budgets mix trip-currency
 // spendings with home-currency bookings)
-const ExpenseForm = ({ isOpen, onClose, onSubmit, expense, currency = '$', members = [], showSettlement = false, currencyChoices = null }) => {
+// onDelete (optional): shows a delete button while editing an expense
+const ExpenseForm = ({ isOpen, onClose, onSubmit, onDelete, expense, currency = '$', members = [], showSettlement = false, currencyChoices = null }) => {
   const { t } = useTranslation();
   const [formData, setFormData] = useState({
     name: '',
     amount: '',
     category: 'transport',
-    date: new Date().toISOString().slice(0, 10),
+    date: todayString(),
     notes: ''
   });
   const [paidBy, setPaidBy] = useState('');
   const [splitIds, setSplitIds] = useState([]);
   const [expenseCurrency, setExpenseCurrency] = useState('');
+  // One request at a time: a second tap on Save used to create the expense twice
+  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     if (expense) {
       setFormData({
         name: expense.name || '',
-        amount: expense.amount || '',
+        amount: expense.amount ?? '',
         category: expense.category || 'transport',
-        date: expense.date || new Date().toISOString().slice(0, 10),
+        date: expense.date || todayString(),
         notes: expense.notes || ''
       });
       setPaidBy(expense.paid_by ?? '');
@@ -39,7 +43,7 @@ const ExpenseForm = ({ isOpen, onClose, onSubmit, expense, currency = '$', membe
         name: '',
         amount: '',
         category: 'transport',
-        date: new Date().toISOString().slice(0, 10),
+        date: todayString(),
         notes: ''
       });
       setPaidBy('');
@@ -58,30 +62,58 @@ const ExpenseForm = ({ isOpen, onClose, onSubmit, expense, currency = '$', membe
 
   const handleChange = (e) => {
     const { name, value } = e.target;
-    setFormData({
-      ...formData,
-      [name]: name === 'amount' ? parseFloat(value) || '' : value
-    });
+    // The amount stays exactly as typed until submit. Converting on every
+    // keystroke rewrote the field mid-typing ("0." became "", so 0.05 ended
+    // up as 5).
+    setFormData({ ...formData, [name]: value });
   };
 
-  const handleSubmit = (e) => {
+  // People in this expense's split (or its payer) who are no longer trip
+  // members: kept selectable so they can be taken out of the expense
+  const memberIds = new Set(members.map(m => m.id));
+  const formerIds = [...new Set([
+    ...(expense?.split_user_ids || []),
+    ...(expense?.paid_by != null ? [expense.paid_by] : []),
+  ])].filter(id => !memberIds.has(id));
+  const formerLabel = t('budget.formerMember', 'Former member');
+
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    
+    if (busy) return;
+
+    const amount = parseFloat(String(formData.amount).replace(',', '.'));
     // Validate required fields
-    if (!formData.name || !formData.amount || !formData.date) {
+    if (!formData.name || !formData.date || !Number.isFinite(amount) || amount < 0) {
       return;
     }
     if (showSettlement && paidBy !== '' && splitIds.length === 0) {
       return; // a paid expense needs at least one participant
     }
 
+    const data = { ...formData, amount };
     const withCurrency = currencyChoices?.length
-      ? { ...formData, currency_code: expenseCurrency }
-      : formData;
+      ? { ...data, currency_code: expenseCurrency }
+      : data;
 
-    onSubmit(showSettlement
-      ? { ...withCurrency, paid_by: paidBy, split_user_ids: paidBy === '' ? [] : splitIds }
-      : withCurrency);
+    try {
+      setBusy(true);
+      await onSubmit(showSettlement
+        ? { ...withCurrency, paid_by: paidBy, split_user_ids: paidBy === '' ? [] : splitIds }
+        : withCurrency);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleDelete = async () => {
+    if (busy || !onDelete) return;
+    if (!window.confirm(t('budget.confirmDeleteExpense', 'Delete this expense?'))) return;
+    try {
+      setBusy(true);
+      await onDelete();
+    } finally {
+      setBusy(false);
+    }
   };
 
   const handleCategorySelect = (category) => {
@@ -194,7 +226,9 @@ const ExpenseForm = ({ isOpen, onClose, onSubmit, expense, currency = '$', membe
                 value={formData.amount}
                 onChange={handleChange}
                 placeholder="0.00"
-                step="0.01"
+                step="any"
+                min="0"
+                inputMode="decimal"
                 className="w-full p-3 pl-8 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500 dark:focus:ring-blue-600"
                 required
               />
@@ -245,6 +279,9 @@ const ExpenseForm = ({ isOpen, onClose, onSubmit, expense, currency = '$', membe
               {members.map(m => (
                 <option key={m.id} value={m.id}>{m.name}</option>
               ))}
+              {formerIds.includes(paidBy) && (
+                <option value={paidBy}>{formerLabel}</option>
+              )}
             </select>
 
             {paidBy !== '' && (
@@ -264,6 +301,19 @@ const ExpenseForm = ({ isOpen, onClose, onSubmit, expense, currency = '$', membe
                         }`}
                     >
                       {m.name}
+                    </button>
+                  ))}
+                  {formerIds.filter(id => expense?.split_user_ids?.includes(id)).map(id => (
+                    <button
+                      key={`former-${id}`}
+                      type="button"
+                      onClick={() => toggleSplit(id)}
+                      className={`px-2.5 py-1.5 rounded-lg text-sm font-medium border border-dashed transition-colors ${splitIds.includes(id)
+                        ? 'bg-amber-50 dark:bg-amber-900/20 border-amber-400 text-amber-700 dark:text-amber-300'
+                        : 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-600 text-gray-500 dark:text-gray-400'
+                        }`}
+                    >
+                      {formerLabel}
                     </button>
                   ))}
                 </div>
@@ -290,7 +340,18 @@ const ExpenseForm = ({ isOpen, onClose, onSubmit, expense, currency = '$', membe
           ></textarea>
         </div>
         
-        <div className="flex justify-end space-x-3">
+        <div className="flex items-center justify-end space-x-3">
+          {expense && onDelete && (
+            <Button
+              type="button"
+              variant="danger"
+              onClick={handleDelete}
+              disabled={busy}
+              className="mr-auto"
+            >
+              {t('common.delete', 'Delete')}
+            </Button>
+          )}
           <Button
             type="button"
             variant="secondary"
@@ -301,6 +362,8 @@ const ExpenseForm = ({ isOpen, onClose, onSubmit, expense, currency = '$', membe
           <Button
             type="submit"
             variant="primary"
+            loading={busy}
+            disabled={busy}
           >
             {t('budget.save')}
           </Button>

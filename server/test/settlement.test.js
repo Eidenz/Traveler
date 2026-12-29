@@ -265,3 +265,116 @@ test('a shared budget with no limit (total 0) is accepted', async () => {
   const st = (await alice.api.get(`/budgets/trip/${t5}/settlement`)).data;
   assert.ok(st.balances.length >= 0);
 });
+
+// ---------------------------------------------------------------------------
+// Exact arithmetic
+// ---------------------------------------------------------------------------
+
+/** A fresh trip with three members and a shared budget in `currencyCode`. */
+async function settlementTrip(currencyCode, tag) {
+  const a = await registerUser(server.baseUrl, { name: 'A', email: `a-${tag}@settle.local` });
+  const b = await registerUser(server.baseUrl, { name: 'B', email: `b-${tag}@settle.local` });
+  const c = await registerUser(server.baseUrl, { name: 'C', email: `c-${tag}@settle.local` });
+  const trip = await createTrip(a.api, { name: `Exact ${tag}` });
+  await a.api.post(`/trips/${trip}/share`, { email: `b-${tag}@settle.local`, role: 'editor' });
+  await a.api.post(`/trips/${trip}/share`, { email: `c-${tag}@settle.local`, role: 'editor' });
+  const budget = (await a.api.post(`/budgets/trip/${trip}`, { total_amount: 0, currency_code: currencyCode })).data.budget;
+  const spend = (amount, payer, split) => a.api.post(`/budgets/${budget.id}/expenses?tripId=${trip}`, {
+    name: 'Shared', amount, category: 'food', date: '2026-08-02',
+    paid_by: payer.user.id, split_user_ids: split.map((u) => u.user.id),
+  });
+  const settlement = async () => (await a.api.get(`/budgets/trip/${trip}/settlement`)).data;
+  const pay = (from, to, amount) => a.api.post(`/budgets/trip/${trip}/settlement/payments`, { from_user: from, to_user: to, amount });
+  return { a, b, c, trip, budget, spend, settlement, pay };
+}
+
+const cents = (n) => Math.round(n * 100);
+
+test('an amount that does not divide evenly still nets to exactly zero', async () => {
+  const t = await settlementTrip('EUR', 'thirds');
+  // 200.00 / 3 = 66.666…  — and 100.00 / 3 on top
+  assert.equal((await t.spend(200, t.a, [t.a, t.b, t.c])).status, 201);
+  assert.equal((await t.spend(100, t.b, [t.a, t.b, t.c])).status, 201);
+
+  const s = await t.settlement();
+  assert.equal(s.decimals, 2);
+  assert.equal(s.balances.reduce((sum, b) => sum + cents(b.net), 0), 0, 'balances sum to zero');
+  const owed = s.balances.filter((b) => b.net > 0).reduce((sum, b) => sum + cents(b.net), 0);
+  assert.equal(s.transfers.reduce((sum, x) => sum + cents(x.amount), 0), owed, 'transfers cover exactly what is owed');
+  assert.equal(cents(s.progress.remaining), owed);
+
+  // Paying every proposed transfer leaves nothing — no phantom cent
+  for (const x of s.transfers) {
+    assert.equal((await t.pay(x.from, x.to, x.amount)).status, 201);
+  }
+  const done = await t.settlement();
+  assert.deepEqual(done.balances, []);
+  assert.deepEqual(done.transfers, []);
+  assert.equal(done.progress.remaining, 0);
+  assert.equal(done.progress.ratio, 1);
+});
+
+test('a zero-decimal currency is settled in whole units', async () => {
+  const t = await settlementTrip('JPY', 'yen');
+  assert.equal((await t.spend(10000, t.a, [t.a, t.b, t.c])).status, 201);
+
+  const s = await t.settlement();
+  assert.equal(s.decimals, 0);
+  for (const x of s.transfers) {
+    assert.ok(Number.isInteger(x.amount), `whole yen, got ${x.amount}`);
+  }
+  assert.equal(s.transfers.reduce((sum, x) => sum + x.amount, 0), 6667, '10000 minus the payer\'s own 3333');
+  assert.equal(s.balances.reduce((sum, b) => sum + b.net, 0), 0);
+});
+
+test('deleting the budget drops its recorded payments', async () => {
+  const t = await settlementTrip('EUR', 'rebudget');
+  await t.spend(90, t.a, [t.a, t.b, t.c]);
+  assert.equal((await t.pay(t.b.user.id, t.a.user.id, 30)).status, 201);
+
+  assert.equal((await t.a.api.delete(`/budgets/${t.budget.id}?tripId=${t.trip}`)).status, 200);
+  await t.a.api.post(`/budgets/trip/${t.trip}`, { total_amount: 500, currency_code: 'EUR' });
+
+  const s = await t.settlement();
+  assert.deepEqual(s.transfers, [], 'a new budget with no expenses owes nothing');
+  assert.deepEqual(s.payments, []);
+});
+
+test('an expense amount can be edited to zero', async () => {
+  const t = await settlementTrip('EUR', 'zero');
+  const expense = (await t.spend(90, t.a, [t.a, t.b])).data.expense;
+  const res = await t.a.api.put(`/budgets/expenses/${expense.id}?tripId=${t.trip}`, { amount: 0 });
+  assert.equal(res.status, 200);
+  assert.equal(res.data.expense.amount, 0);
+  // Omitting the field still keeps the stored amount
+  const kept = await t.a.api.put(`/budgets/expenses/${expense.id}?tripId=${t.trip}`, { name: 'Renamed' });
+  assert.equal(kept.data.expense.amount, 0);
+  assert.equal(kept.data.expense.name, 'Renamed');
+});
+
+test('a member removed from the trip does not freeze the expenses they are part of', async () => {
+  const t = await settlementTrip('EUR', 'former');
+  const expense = (await t.spend(90, t.a, [t.a, t.b, t.c])).data.expense;
+  assert.equal((await t.a.api.delete(`/trips/${t.trip}/members/${t.c.user.id}`)).status, 200);
+
+  // The form resends the stored payer and split: still accepted
+  const edit = await t.a.api.put(`/budgets/expenses/${expense.id}?tripId=${t.trip}`, {
+    name: 'Edited after C left', paid_by: t.a.user.id,
+    split_user_ids: [t.a.user.id, t.b.user.id, t.c.user.id],
+  });
+  assert.equal(edit.status, 200);
+
+  // But a former member cannot be ADDED to an expense they were not on
+  const other = (await t.spend(40, t.a, [t.a, t.b])).data.expense;
+  const add = await t.a.api.put(`/budgets/expenses/${other.id}?tripId=${t.trip}`, {
+    paid_by: t.a.user.id, split_user_ids: [t.a.user.id, t.c.user.id],
+  });
+  assert.equal(add.status, 400);
+
+  // Their open debt can still be marked as paid
+  const s = await t.settlement();
+  const formerDebt = s.transfers.find((x) => x.from === t.c.user.id);
+  assert.ok(formerDebt, 'the former member still owes their share');
+  assert.equal(formerDebt.from_name, 'Former member');
+  assert.equal((await t.pay(formerDebt.from, formerDebt.to, formerDebt.amount)).status, 201);
+});
