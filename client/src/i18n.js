@@ -26,8 +26,9 @@ i18n
     resources,
     fallbackLng: 'en',
     // Only the languages we ship, by language alone: a browser reporting
-    // 'fr-FR' or 'en-US' resolves to 'fr' / 'en' (and that is what gets
-    // remembered — the raw regional code matched no flag in the switcher)
+    // 'fr-FR' or 'en-US' resolves to 'fr' / 'en'. Read the result from
+    // i18n.resolvedLanguage: i18n.language (and the remembered value) keep
+    // the regional code, which matches no flag in the switcher.
     supportedLngs: ['en', 'fr'],
     load: 'languageOnly',
     nonExplicitSupportedLngs: true,
@@ -44,5 +45,16 @@ i18n
       caches: ['localStorage']
     }
   });
+
+// Tell the browser which language the page is in: screen readers pick their
+// voice from it, and a page shown in French is no longer offered for
+// translation "from English".
+const applyDocumentLanguage = () => {
+  if (typeof document !== 'undefined') {
+    document.documentElement.lang = i18n.resolvedLanguage || 'en';
+  }
+};
+applyDocumentLanguage();
+i18n.on('languageChanged', applyDocumentLanguage);
 
 export default i18n;
