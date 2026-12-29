@@ -33,7 +33,11 @@ const ItemWizard = ({
     onDelete, // Callback for deletion with (type, itemId) - allows parent to emit socket events
     tripStartDate,
     tripEndDate,
-    members = [] // Trip members, for the participants picker
+    members = [], // Trip members, for the participants picker
+    // Optional ref the wrapper reads before closing from OUTSIDE the wizard
+    // (a modal's backdrop or Escape): closeGuardRef.current() asks about
+    // unsaved changes and returns whether closing may go ahead
+    closeGuardRef = null
 }) => {
     const { t } = useTranslation();
     const isEditMode = !!itemId;
@@ -88,6 +92,9 @@ const ItemWizard = ({
     const expenseSavedRef = useRef(false);
     const [documentFiles, setDocumentFiles] = useState([]); // Array of {file, isPersonal} objects for NEW uploads
     const [documentLinks, setDocumentLinks] = useState([]); // Array of {url, title, isPersonal} for NEW link documents
+    // Unsaved-changes guard: see the "Unsaved changes" block below
+    const editSnapshotRef = useRef('');
+    const editBaselineRef = useRef(null);
     const [existingDocuments, setExistingDocuments] = useState([]); // Existing documents from the server
     const [deletingDocId, setDeletingDocId] = useState(null);
     const [showLinkInput, setShowLinkInput] = useState(false);
@@ -199,11 +206,55 @@ const ItemWizard = ({
             setBannerImage(null);
             savedItemIdRef.current = null;
             expenseSavedRef.current = false;
+            editBaselineRef.current = null;
             setCurrentStep(0);
             setErrors({});
             setWarnings({});
         }
     }, [isEditMode, defaultDate, type]);
+
+    // ---- Unsaved changes ---------------------------------------------------
+    // Closing a multi-step form with typed text and queued files by mistake
+    // (the X, Cancel, a tap on the modal's backdrop, Escape) asks first.
+    //
+    // "Changed" = what the user can edit differs from what it was at their
+    // first interaction with the wizard. Taking the baseline then, rather
+    // than at mount, keeps the loaders that fill the form afterwards (the
+    // item itself in edit mode, the budget, place lookups) from counting as
+    // edits. Coordinates are left out for the same reason: they follow the
+    // location text on their own.
+    editSnapshotRef.current = JSON.stringify({
+        form: Object.fromEntries(Object.entries(formData || {})
+            .filter(([key]) => !/latitude|longitude/.test(key))
+            .map(([key, value]) => [key, value instanceof Date ? dayjs(value).format('YYYY-MM-DD') : value])),
+        participantIds,
+        expense: [expenseMode, expenseAmount, expensePaidBy, expenseSplitIds, expenseLinkId, unlinkOnSave],
+        banner: bannerImage ? (bannerImage.name || 'set') : null,
+        files: documentFiles.length,
+        links: documentLinks.length,
+    });
+    const noteInteraction = () => {
+        if (editBaselineRef.current === null) editBaselineRef.current = editSnapshotRef.current;
+    };
+    const hasUnsavedChanges = () =>
+        editBaselineRef.current !== null && editBaselineRef.current !== editSnapshotRef.current;
+    const confirmDiscard = () => !hasUnsavedChanges() || window.confirm(
+        t('wizard.discardConfirm', 'Close without saving? What you entered here will be lost.')
+    );
+    // The wizard's own X / Cancel
+    const requestClose = () => {
+        if (confirmDiscard()) onClose();
+    };
+    // ...and whatever closes it from outside
+    useEffect(() => {
+        if (!closeGuardRef) return undefined;
+        closeGuardRef.current = confirmDiscard;
+        return () => { closeGuardRef.current = null; };
+    });
+    // A different item in the same wizard instance starts clean
+    useEffect(() => {
+        editBaselineRef.current = null;
+    }, [itemId, type]);
 
     const fetchItemData = async () => {
         try {
@@ -2193,13 +2244,27 @@ const ItemWizard = ({
     }
 
     return (
-        <div className="w-full h-full flex flex-col bg-gray-50 dark:bg-gray-900 overflow-y-auto">
+        <div
+            className="w-full h-full flex flex-col bg-gray-50 dark:bg-gray-900 overflow-y-auto"
+            // Any first sign of the user touching the form fixes the baseline
+            // (capture phase: before the field's own handler changes state).
+            // Several events, because not every edit starts with a click or a
+            // key: autofill, paste from a menu, a dropped file, dictation.
+            onPointerDownCapture={noteInteraction}
+            onKeyDownCapture={noteInteraction}
+            onFocusCapture={noteInteraction}
+            onInputCapture={noteInteraction}
+            onChangeCapture={noteInteraction}
+            onPasteCapture={noteInteraction}
+            onDropCapture={noteInteraction}
+        >
             {/* Header - simplified */}
             <div className="flex items-center justify-between px-6 py-4 bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 flex-shrink-0">
                 <div className="flex items-center gap-3">
                     <button
-                        onClick={onClose}
+                        onClick={requestClose}
                         className="p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors"
+                        aria-label={t('common.close', 'Close')}
                     >
                         <X className="w-5 h-5 text-gray-500" />
                     </button>
@@ -2261,7 +2326,7 @@ const ItemWizard = ({
                     <div className="flex items-center justify-between mt-8 pt-6 border-t border-gray-200 dark:border-gray-700">
                         <button
                             onClick={currentStep === 0
-                                ? (chosenType ? () => setChosenType(null) : onClose)
+                                ? (chosenType ? () => setChosenType(null) : requestClose)
                                 : goToPrevStep}
                             className="flex items-center gap-2 px-4 py-2.5 text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-xl transition-colors"
                         >

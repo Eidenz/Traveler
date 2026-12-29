@@ -3,6 +3,12 @@ import React, { useEffect, useRef } from 'react';
 import { X } from 'lucide-react';
 import { createPortal } from 'react-dom';
 
+// Open modals, in the order they were opened. Escape closes only the one on
+// top (it used to close every open modal at once), and page scrolling is
+// given back only when the last one goes — with the value it had before.
+const openModals = [];
+let bodyOverflowBefore = '';
+
 const Modal = ({
   isOpen,
   onClose,
@@ -15,31 +21,51 @@ const Modal = ({
   className = '',
 }) => {
   const modalRef = useRef(null);
+  // The latest onClose without re-registering the key listener on each render
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
-  // Handle ESC key press
+  // Escape key + page scroll lock
   useEffect(() => {
-    const handleEsc = (e) => {
-      if (e.key === 'Escape') {
-        onClose();
-      }
-    };
+    if (!isOpen) return undefined;
 
-    if (isOpen) {
-      document.addEventListener('keydown', handleEsc);
-      // Prevent body scrolling when modal is open
+    const id = {};
+    if (openModals.length === 0) {
+      bodyOverflowBefore = document.body.style.overflow;
       document.body.style.overflow = 'hidden';
     }
+    openModals.push(id);
+
+    const handleEsc = (e) => {
+      if (e.key === 'Escape' && openModals[openModals.length - 1] === id) {
+        onCloseRef.current();
+      }
+    };
+    document.addEventListener('keydown', handleEsc);
 
     return () => {
       document.removeEventListener('keydown', handleEsc);
-      // Restore body scrolling when modal is closed
-      document.body.style.overflow = 'auto';
+      const index = openModals.indexOf(id);
+      if (index !== -1) openModals.splice(index, 1);
+      if (openModals.length === 0) {
+        document.body.style.overflow = bodyOverflowBefore;
+      }
     };
-  }, [isOpen, onClose]);
+  }, [isOpen]);
 
-  // Handle outside click
+  // Close on a click on the backdrop — one that both started and ended
+  // there. Selecting text in a field and letting go outside the box is a
+  // click on the backdrop as far as the browser is concerned, and used to
+  // throw the whole form away.
+  const pressedOnBackdrop = useRef(false);
+  const isBackdrop = (e) => modalRef.current && !modalRef.current.contains(e.target);
+  const handleBackdropPress = (e) => {
+    pressedOnBackdrop.current = isBackdrop(e);
+  };
   const handleOutsideClick = (e) => {
-    if (closeOnOutsideClick && modalRef.current && !modalRef.current.contains(e.target)) {
+    const started = pressedOnBackdrop.current;
+    pressedOnBackdrop.current = false;
+    if (closeOnOutsideClick && started && isBackdrop(e)) {
       onClose();
     }
   };
@@ -58,10 +84,14 @@ const Modal = ({
   return createPortal(
     <div
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black bg-opacity-50 animate-fade-in"
+      onMouseDown={handleBackdropPress}
       onClick={handleOutsideClick}
     >
       <div
         ref={modalRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label={typeof title === 'string' ? title : undefined}
         className={`
           w-full ${sizes[size]} bg-white dark:bg-gray-800 rounded-xl shadow-lg 
           animate-slide-up overflow-hidden

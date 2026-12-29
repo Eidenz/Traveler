@@ -77,7 +77,8 @@
     "kindLodging": "Lodging",
     "kindLodgingDesc": "Hotels, ryokan, anywhere you sleep",
     "kindTransport": "Transport",
-    "kindTransportDesc": "Flights, trains, buses and the rest"
+    "kindTransportDesc": "Flights, trains, buses and the rest",
+    "discardConfirm": "Close without saving? What you entered here will be lost."
   },
   "navigation": {
     "main": "Main",
