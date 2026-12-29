@@ -144,7 +144,10 @@
     "timeFormatHelp": "Affichage des heures précises sur cet appareil",
     "timeFormatAuto": "Auto",
     "homeCurrency": "Devise locale",
-    "homeCurrencyHelp": "Les budgets partagés sont convertis dans cette devise pour vous (code ISO)"
+    "homeCurrencyHelp": "Les budgets partagés sont convertis dans cette devise pour vous (code ISO)",
+    "logoutOfflineConfirm": "Vous êtes hors ligne. La déconnexion supprime les voyages et documents enregistrés sur cet appareil, et vous ne pourrez pas les récupérer avant d'être de nouveau en ligne. Se déconnecter quand même ?",
+    "registrationClosed": "Les inscriptions sont fermées sur ce serveur. Demandez un compte à la personne qui le gère.",
+    "sessionExpired": "Votre session a expiré. Veuillez vous reconnecter."
   },
   "forgotPassword": {
     "title": "Mot de Passe Oublié",
@@ -218,7 +221,8 @@
     "recapOpen": "Revivre ce voyage",
     "archivedTrips": "Voyages archivés",
     "tripEnds": "Fin du voyage",
-    "yourTripEnds": "Fin de votre voyage — le groupe continue jusqu’au {{date}}"
+    "yourTripEnds": "Fin de votre voyage — le groupe continue jusqu’au {{date}}",
+    "accessRevoked": "Vous n'avez plus accès à ce voyage"
   },
   "transportation": {
     "title": "Transport",
@@ -344,7 +348,8 @@
     "newLinks": "Nouveaux liens à ajouter",
     "quotaTooltip": "Votre espace de stockage pour ce voyage",
     "quotaUsage": "{{used}} / {{total}} utilisés",
-    "quotaFull": "Limite de stockage atteinte — vous avez utilisé tout votre quota pour ce voyage. Supprimez certains de vos documents pour libérer de l'espace."
+    "quotaFull": "Limite de stockage atteinte — vous avez utilisé tout votre quota pour ce voyage. Supprimez certains de vos documents pour libérer de l'espace.",
+    "attachFailed": "Enregistré, mais un document n'a pas pu être ajouté. Retirez-le de la liste ou réessayez."
   },
   "offline": {
     "saveOffline": "Enreg. hors ligne",
@@ -361,7 +366,11 @@
     "savedWithDocs": "Sauvegardé pour une utilisation hors ligne avec {{count}} documents",
     "savedPartialDocs": "Sauvegardé pour une utilisation hors ligne ({{count}} documents, certains n'ont pas pu être téléchargés)",
     "removed": "Retiré du stockage hors ligne",
-    "checklistReadOnly": "Les checklists sont en lecture seule hors ligne"
+    "checklistReadOnly": "Les checklists sont en lecture seule hors ligne",
+    "removeWhileOffline": "Vous êtes hors ligne : la copie enregistrée est conservée pour ne pas la perdre.",
+    "removeConfirm": "Supprimer ce voyage et ses documents de cet appareil ? Vous pourrez l'enregistrer à nouveau une fois en ligne.",
+    "stillOffline": "Toujours pas de connexion au serveur",
+    "tryAgain": "Réessayer"
   },
   "sharing": {
     "shareTrip": "Partager le voyage",
@@ -383,12 +392,12 @@
     "publicLinkCreated": "Lien public créé",
     "publicLinkRevoked": "Lien public révoqué",
     "publicLinkActive": "Toute personne ayant ce lien peut voir le voyage",
-    "publicLinkNote": "Les informations sensibles comme les codes de confirmation et les documents sont masquées dans la vue publique.",
+    "publicLinkNote": "Les codes de confirmation, les notes et les documents sont masqués dans la vue publique.",
     "noPublicLink": "Aucun lien public créé. Créez-en un pour partager ce voyage avec n'importe qui.",
     "noPublicLinkNotOwner": "Aucun lien public disponible. Seul le propriétaire du voyage peut en créer un.",
     "createPublicLink": "Créer un lien public",
     "publicViewBanner": "Vous consultez un voyage public. Certaines informations peuvent être masquées.",
-    "publicViewNotice": "Ceci est une vue publique. Les informations sensibles comme les codes de confirmation et les documents sont masquées.",
+    "publicViewNotice": "Ceci est une vue publique. Les codes de confirmation, les notes et les documents sont masqués.",
     "travelers": "Voyageurs",
     "myLastDay": "Votre dernier jour",
     "myLastDayDesc": "Vous partez avant les autres ? Définissez votre propre dernier jour — avec « Mes plans uniquement », la timeline s’arrête là.",
@@ -396,7 +405,15 @@
     "endDateSet": "Votre dernier jour est fixé au {{date}}",
     "endDateCleared": "Vous restez maintenant pour tout le voyage",
     "stayWholeTrip": "Rester tout le voyage",
-    "personalDatesHint": "Vos dates — vous partez avant le groupe"
+    "personalDatesHint": "Vos dates — vous partez avant le groupe",
+    "linkCopyFailed": "Copie impossible : sélectionnez le lien et copiez-le manuellement",
+    "removeConfirm": "Retirer {{name}} de ce voyage ?",
+    "makeOwner": "Nommer propriétaire",
+    "makeOwnerConfirm": "Nommer {{name}} propriétaire de ce voyage ? Vous resterez dessus en tant qu'éditeur, et seul le nouveau propriétaire pourra gérer les membres ou le supprimer.",
+    "ownerChanged": "{{name}} est maintenant propriétaire de ce voyage",
+    "leaveTrip": "Quitter ce voyage",
+    "leaveConfirm": "Quitter ce voyage ? Vous n'y aurez plus accès tant qu'on ne le partagera pas de nouveau avec vous.",
+    "leftTrip": "Vous avez quitté le voyage"
   },
   "dashboard": {
     "title": "Tableau de bord",
@@ -610,7 +627,9 @@
     "includeShares": "Inclure mes parts partagées",
     "noLimit": "Pas de limite de dépenses",
     "noLimitHint": "Suivre et régler les dépenses sans plafond",
-    "totalSpentLabel": "Total dépensé"
+    "totalSpentLabel": "Total dépensé",
+    "formerMember": "Ancien membre",
+    "confirmDeleteExpense": "Supprimer cette dépense ?"
   },
   "errors": {
     "required": "{{field}} est requis",
@@ -624,7 +643,11 @@
     "permissionDenied": "Autorisation refusée. Assurez-vous d'avoir un accès en édition à ce voyage.",
     "serverError": "Erreur du serveur",
     "failedFetch": "Échec du chargement des voyages",
-    "invalidLink": "Lien de partage invalide ou expiré"
+    "invalidLink": "Lien de partage invalide ou expiré",
+    "crashTitle": "Une erreur est survenue",
+    "crashMessage": "Cet écran a rencontré un problème. Vos données sont intactes : rechargez la page ou revenez à vos voyages.",
+    "reload": "Recharger",
+    "backToTrips": "Retour à mes voyages"
   },
   "realtime": {
     "live": "En direct",
@@ -674,7 +697,8 @@
     "freeDay": "Rien de prévu — profitez de la journée libre !",
     "documents": "Documents",
     "allDocuments": "Tous les documents du voyage",
-    "sleepingTonight": "Dodo ce soir"
+    "sleepingTonight": "Dodo ce soir",
+    "arrival": "Arrivée"
   },
   "recap": {
     "title": "Rétrospective",
@@ -765,5 +789,8 @@
     "departure": "Départ",
     "arrival": "Arrivée",
     "viewDocuments": "Voir les documents ({{count}})"
+  },
+  "map": {
+    "loadFailed": "La carte n'a pas pu être chargée."
   }
 }

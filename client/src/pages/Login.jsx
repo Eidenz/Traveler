@@ -1,13 +1,14 @@
 // client/src/pages/Login.jsx
 import React, { useState, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Mail, Lock, LogIn, WifiOff, MapPin, Plane, Globe } from 'lucide-react';
 import toast from 'react-hot-toast';
 import useAuthStore from '../stores/authStore';
-import useOnlineStore from '../stores/onlineStore';
+import useOnlineStore, { checkConnection } from '../stores/onlineStore';
 import Input from '../components/ui/Input';
 import Button from '../components/ui/Button';
 import { useTranslation } from 'react-i18next';
+import useRegistrationOpen from '../hooks/useRegistrationOpen';
 
 const Login = () => {
   const [formData, setFormData] = useState({
@@ -22,12 +23,28 @@ const Login = () => {
   const { login, isAuthenticated, loading, error, clearError, checkOfflineMode } = useAuthStore();
   const navigate = useNavigate();
   const { t } = useTranslation();
+  const registrationOpen = useRegistrationOpen();
   
+  // Where to go once signed in: back to the page a session expiry interrupted
+  // (?from=...), otherwise the dashboard. Only same-site paths are accepted —
+  // "//host" and "/\\host" would leave the app.
+  const [searchParams] = useSearchParams();
+  const from = searchParams.get('from') || '';
+  const destination = /^\/(?![/\\])/.test(from) && !from.startsWith('/login') ? from : '/dashboard';
+
   useEffect(() => {
     if (isAuthenticated) {
-      navigate('/dashboard');
+      navigate(destination, { replace: true });
     }
-  }, [isAuthenticated, navigate]);
+  }, [isAuthenticated, navigate, destination]);
+
+  // Sent here because the session ran out: say so (once)
+  useEffect(() => {
+    if (searchParams.get('sessionExpired') === 'true') {
+      toast(t('auth.sessionExpired', 'Your session has expired. Please sign in again.'), { id: 'session-expired', icon: '🔒' });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   
   useEffect(() => {
     const checkForOfflineData = async () => {
@@ -86,7 +103,7 @@ const Login = () => {
       try {
         await login({ ...formData, remember_me: rememberMe });
         toast.success(t('auth.loginSuccess'));
-        navigate('/dashboard');
+        navigate(destination, { replace: true });
       } catch {
         // Error handled by auth store
       }
@@ -116,6 +133,21 @@ const Login = () => {
                   {t('offline.login_message', 'Check your internet connection and try again.')}
                 </p>
                 
+                {/* "Offline" may just mean one request failed (server
+                    restarting, a tunnel): let people ask again instead of
+                    leaving them on this screen until a manual reload */}
+                <Button
+                  variant="secondary"
+                  onClick={async () => {
+                    if (!(await checkConnection())) {
+                      toast.error(t('offline.stillOffline', 'Still no connection to the server'));
+                    }
+                  }}
+                  className="w-full mb-3"
+                >
+                  {t('offline.tryAgain', 'Try again')}
+                </Button>
+
                 <Button
                   onClick={async () => {
                     const hasOfflineData = await checkOfflineMode();
@@ -273,14 +305,16 @@ const Login = () => {
               </Button>
             </form>
             
-            <div className="mt-6 text-center">
-              <p className="text-sm text-gray-500 dark:text-gray-400">
-                {t('auth.noAccount', "Don't have an account?")}{' '}
-                <Link to="/register" className="font-medium text-accent hover:underline">
-                  {t('auth.signUpNow', 'Sign up')}
-                </Link>
-              </p>
-            </div>
+            {registrationOpen && (
+              <div className="mt-6 text-center">
+                <p className="text-sm text-gray-500 dark:text-gray-400">
+                  {t('auth.noAccount', "Don't have an account?")}{' '}
+                  <Link to="/register" className="font-medium text-accent hover:underline">
+                    {t('auth.signUpNow', 'Sign up')}
+                  </Link>
+                </p>
+              </div>
+            )}
           </div>
         </div>
       </div>

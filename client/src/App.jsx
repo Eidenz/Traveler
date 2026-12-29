@@ -1,6 +1,7 @@
 // client/src/App.jsx
 import React, { useEffect } from 'react';
-import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import ErrorBoundary from './components/ErrorBoundary';
 import { Toaster } from 'react-hot-toast';
 import useAuthStore from './stores/authStore';
 import ProtectedRoute from './components/ProtectedRoute';
@@ -35,12 +36,32 @@ import PublicTripView from './pages/trips/PublicTripView';
 // Not Found Page
 import NotFound from './pages/NotFound';
 
+// Routes inside an error boundary that resets when the path changes
+const GuardedRoutes = ({ children }) => {
+  const location = useLocation();
+  return <ErrorBoundary resetKey={location.pathname}>{children}</ErrorBoundary>;
+};
+
 function App() {
   // Sliding session: trade the token for a fresh one on every app load so
   // active users never hit the JWT expiry
   const refreshSession = useAuthStore((state) => state.refreshSession);
   useEffect(() => {
     refreshSession();
+
+    // A tab (or the phone app) that simply stays open never "loads" again and
+    // would run into the token expiry mid-use. Coming back to it renews the
+    // session once the token is more than half a day old.
+    const HALF_DAY_MS = 12 * 60 * 60 * 1000;
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') refreshSession({ olderThanMs: HALF_DAY_MS });
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('online', onVisible);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('online', onVisible);
+    };
   }, [refreshSession]);
 
   return (
@@ -56,6 +77,7 @@ function App() {
           duration: 3000,
         }}
       />
+      <GuardedRoutes>
       <Routes>
         {/* Public Routes */}
         <Route path="/login" element={<Login />} />
@@ -104,6 +126,7 @@ function App() {
         {/* Not Found */}
         <Route path="*" element={<NotFound />} />
       </Routes>
+      </GuardedRoutes>
     </Router>
   );
 }

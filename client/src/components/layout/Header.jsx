@@ -6,6 +6,7 @@ import useAuthStore from '../../stores/authStore';
 import useThemeStore from '../../stores/themeStore';
 import { getImageUrl } from '../../utils/imageUtils';
 import { useTranslation } from 'react-i18next';
+import { confirmLogout } from '../../utils/logoutFlow';
 import LanguageSwitcher from '../LanguageSwitcher';
 import toast from 'react-hot-toast';
 import { useSocket } from '../../contexts/SocketContext';
@@ -67,6 +68,7 @@ const Header = () => {
   }, []);
 
   const handleLogout = () => {
+    if (!confirmLogout(t)) return;
     logout();
     toast.success(t('auth.logoutSuccess', 'Logged out successfully'));
     navigate('/login');

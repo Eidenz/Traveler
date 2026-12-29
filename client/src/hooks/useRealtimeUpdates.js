@@ -10,8 +10,20 @@ import { useSocket } from '../contexts/SocketContext';
  * @param {Object} handlers - Event handlers for different data types
  */
 export const useRealtimeUpdates = (tripId, handlers = {}) => {
-    const { subscribe, emit, isConnected, joinTrip, leaveTrip } = useSocket();
+    const { subscribe, emit, isConnected, connectionCount, joinTrip, leaveTrip } = useSocket();
     const previousTripIdRef = useRef(null);
+
+    // After a REconnection, events were missed while the socket was down.
+    // Tell the page (handlers.onReconnect) so it can reload its data.
+    const handlersRef = useRef(handlers);
+    handlersRef.current = handlers;
+    const seenConnectionRef = useRef(connectionCount);
+    useEffect(() => {
+        if (connectionCount > seenConnectionRef.current && seenConnectionRef.current > 0) {
+            handlersRef.current.onReconnect?.();
+        }
+        seenConnectionRef.current = connectionCount;
+    }, [connectionCount]);
 
     // Join trip room on mount or when connection is established
     // Only leave when tripId actually changes to a DIFFERENT value
@@ -128,6 +140,9 @@ export const useRealtimeUpdates = (tripId, handlers = {}) => {
         if (handlers.onExpenseDelete) {
             unsubscribers.push(subscribe('expense:deleted', handlers.onExpenseDelete));
         }
+        if (handlers.onSettlementChange) {
+            unsubscribers.push(subscribe('settlement:updated', handlers.onSettlementChange));
+        }
 
         // Checklist events
         if (handlers.onChecklistCreate) {
@@ -147,6 +162,11 @@ export const useRealtimeUpdates = (tripId, handlers = {}) => {
         }
         if (handlers.onChecklistItemDelete) {
             unsubscribers.push(subscribe('checklistItem:deleted', handlers.onChecklistItemDelete));
+        }
+
+        // The server took us out of this trip's room (removed from the trip)
+        if (handlers.onAccessRevoked) {
+            unsubscribers.push(subscribe('trip:access-revoked', handlers.onAccessRevoked));
         }
 
         // Member events
@@ -200,97 +220,9 @@ export const useRealtimeUpdates = (tripId, handlers = {}) => {
         emit('brainstormGroup:delete', { groupId });
     }, [emit]);
 
-    const emitActivityCreate = useCallback((activity) => {
-        emit('activity:create', { activity });
-    }, [emit]);
-
-    const emitActivityUpdate = useCallback((activity) => {
-        emit('activity:update', { activity });
-    }, [emit]);
-
-    const emitActivityDelete = useCallback((activityId) => {
-        emit('activity:delete', { activityId });
-    }, [emit]);
-
-    const emitLodgingCreate = useCallback((lodging) => {
-        emit('lodging:create', { lodging });
-    }, [emit]);
-
-    const emitLodgingUpdate = useCallback((lodging) => {
-        emit('lodging:update', { lodging });
-    }, [emit]);
-
-    const emitLodgingDelete = useCallback((lodgingId) => {
-        emit('lodging:delete', { lodgingId });
-    }, [emit]);
-
-    const emitTransportCreate = useCallback((transport) => {
-        emit('transport:create', { transport });
-    }, [emit]);
-
-    const emitTransportUpdate = useCallback((transport) => {
-        emit('transport:update', { transport });
-    }, [emit]);
-
-    const emitTransportDelete = useCallback((transportId) => {
-        emit('transport:delete', { transportId });
-    }, [emit]);
-
-    const emitTripUpdate = useCallback((trip) => {
-        emit('trip:update', { trip });
-    }, [emit]);
-
-    const emitBudgetUpdate = useCallback((budget) => {
-        emit('budget:update', { budget });
-    }, [emit]);
-
-    const emitExpenseCreate = useCallback((expense) => {
-        emit('expense:create', { expense });
-    }, [emit]);
-
-    const emitExpenseUpdate = useCallback((expense) => {
-        emit('expense:update', { expense });
-    }, [emit]);
-
-    const emitExpenseDelete = useCallback((expenseId) => {
-        emit('expense:delete', { expenseId });
-    }, [emit]);
-
-    const emitChecklistCreate = useCallback((checklist) => {
-        emit('checklist:create', { checklist });
-    }, [emit]);
-
-    const emitChecklistUpdate = useCallback((checklist) => {
-        emit('checklist:update', { checklist });
-    }, [emit]);
-
-    const emitChecklistDelete = useCallback((checklistId) => {
-        emit('checklist:delete', { checklistId });
-    }, [emit]);
-
-    const emitChecklistItemToggle = useCallback((checklistId, itemId, checked) => {
-        emit('checklistItem:toggle', { checklistId, itemId, checked });
-    }, [emit]);
-
-    const emitChecklistItemCreate = useCallback((checklistId, item) => {
-        emit('checklistItem:create', { checklistId, item });
-    }, [emit]);
-
-    const emitChecklistItemDelete = useCallback((checklistId, itemId) => {
-        emit('checklistItem:delete', { checklistId, itemId });
-    }, [emit]);
-
-    const emitMemberAdd = useCallback((member) => {
-        emit('member:add', { member });
-    }, [emit]);
-
-    const emitMemberRemove = useCallback((userId) => {
-        emit('member:remove', { userId });
-    }, [emit]);
-
-    const emitMemberRoleChange = useCallback((userId, role) => {
-        emit('member:roleChange', { userId, role });
-    }, [emit]);
+    // Only the brainstorm board relays through the client. Everything else
+    // (activities, lodging, transport, budget, checklists) is broadcast by the
+    // server after the write, so there are no emitters for those.
 
     return {
         isConnected,
@@ -303,37 +235,7 @@ export const useRealtimeUpdates = (tripId, handlers = {}) => {
         // Brainstorm group emitters
         emitBrainstormGroupCreate,
         emitBrainstormGroupUpdate,
-        emitBrainstormGroupDelete,
-        // Activity emitters
-        emitActivityCreate,
-        emitActivityUpdate,
-        emitActivityDelete,
-        // Lodging emitters
-        emitLodgingCreate,
-        emitLodgingUpdate,
-        emitLodgingDelete,
-        // Transport emitters
-        emitTransportCreate,
-        emitTransportUpdate,
-        emitTransportDelete,
-        // Trip emitters
-        emitTripUpdate,
-        // Budget emitters
-        emitBudgetUpdate,
-        emitExpenseCreate,
-        emitExpenseUpdate,
-        emitExpenseDelete,
-        // Checklist emitters
-        emitChecklistCreate,
-        emitChecklistUpdate,
-        emitChecklistDelete,
-        emitChecklistItemToggle,
-        emitChecklistItemCreate,
-        emitChecklistItemDelete,
-        // Member emitters
-        emitMemberAdd,
-        emitMemberRemove,
-        emitMemberRoleChange
+        emitBrainstormGroupDelete
     };
 };
 

@@ -34,8 +34,12 @@ export const SocketProvider = ({ children }) => {
     const [roomMembers, setRoomMembers] = useState([]);
     const [currentTripId, setCurrentTripId] = useState(null);
     const [publicToken, setPublicToken] = useState(null);
-    const reconnectAttempts = useRef(0);
-    const maxReconnectAttempts = 5;
+    // Counts successful connections. Anything above 1 is a REconnection:
+    // events were missed in between, so pages use it to reload their data.
+    const [connectionCount, setConnectionCount] = useState(0);
+    // Manual retries after the server refused the handshake (see connect_error)
+    const refusedRetries = useRef(0);
+    const MAX_REFUSED_RETRIES = 5;
 
     // Refs to track current values for event handlers (avoid stale closures)
     const currentTripIdRef = useRef(null);
@@ -58,18 +62,27 @@ export const SocketProvider = ({ children }) => {
         if (!authOptions) return;
 
         const newSocket = io(socketUrl, {
-            auth: authOptions,
+            // A function, so every (re)connection presents the CURRENT token.
+            // A fixed object kept the token read at mount, which the session
+            // refresh replaces a moment later and which eventually expires.
+            auth: (cb) => cb(publicToken
+                ? { publicToken }
+                : { token: localStorage.getItem('token') }),
             transports: ['websocket', 'polling'],
             reconnection: true,
-            reconnectionAttempts: maxReconnectAttempts,
+            // Keep trying for as long as the page lives. Five attempts were
+            // used up by any tunnel or flight-mode toggle longer than ~20 s,
+            // after which live updates stayed dead until a reload.
+            reconnectionAttempts: Infinity,
             reconnectionDelay: 1000,
-            reconnectionDelayMax: 5000,
+            reconnectionDelayMax: 10000,
             timeout: 20000
         });
 
         newSocket.on('connect', () => {
             setIsConnected(true);
-            reconnectAttempts.current = 0;
+            refusedRetries.current = 0;
+            setConnectionCount((n) => n + 1);
 
             // Rejoin current trip room if we were in one.
             // Uses the ref, not the state captured by this effect's closure —
@@ -86,7 +99,17 @@ export const SocketProvider = ({ children }) => {
 
         newSocket.on('connect_error', (error) => {
             console.error('[Socket] Connection error:', error.message);
-            reconnectAttempts.current++;
+            // socket.io retries by itself on network errors (socket.active
+            // stays true) but NOT when the server refused the handshake, e.g.
+            // a token that had just been replaced. Try again a few times with
+            // whatever token is current by then.
+            if (!newSocket.active && refusedRetries.current < MAX_REFUSED_RETRIES
+                && (publicToken || localStorage.getItem('token'))) {
+                refusedRetries.current++;
+                setTimeout(() => {
+                    if (!newSocket.connected) newSocket.connect();
+                }, 3000 * refusedRetries.current);
+            }
         });
 
         newSocket.on('error', (error) => {
@@ -134,8 +157,21 @@ export const SocketProvider = ({ children }) => {
 
         window.addEventListener('beforeunload', handleBeforeUnload);
 
+        // Network back, or the app back in the foreground: reconnect now
+        // instead of waiting out the current back-off delay
+        const reconnectNow = () => {
+            if (document.visibilityState === 'hidden') return;
+            if (!newSocket.connected && (publicToken || localStorage.getItem('token'))) {
+                newSocket.connect();
+            }
+        };
+        window.addEventListener('online', reconnectNow);
+        document.addEventListener('visibilitychange', reconnectNow);
+
         return () => {
             window.removeEventListener('beforeunload', handleBeforeUnload);
+            window.removeEventListener('online', reconnectNow);
+            document.removeEventListener('visibilitychange', reconnectNow);
             // Emit leave when socket is being closed
             if (currentTripIdRef.current && newSocket) {
                 newSocket.emit('trip:leave', currentTripIdRef.current);
@@ -193,6 +229,7 @@ export const SocketProvider = ({ children }) => {
     const value = {
         socket,
         isConnected,
+        connectionCount,
         roomMembers,
         currentTripId,
         joinTrip,

@@ -1,16 +1,28 @@
 // client/src/services/api.js
 import axios from 'axios';
 import { getBackendUrl, isNative } from '@/utils/platform';
-import { noteBackendReachable, noteNetworkFailure } from '../stores/onlineStore';
+import { noteBackendReachable, noteNetworkFailure, setReachabilityProbe } from '../stores/onlineStore';
 
 const API_URL = isNative()
   ? `${getBackendUrl()}/api`
   : (import.meta.env.VITE_API_URL || '/api');
 
+// File transfers get minutes, not seconds: the timeout covers the whole
+// request including the upload body, so 20 s cut off any document that a
+// slow hotel connection could not push through in time (a 6 MB photo at
+// 1 Mbit/s needs about 50 s) — every time, with a generic error.
+const REQUEST_TIMEOUT_MS = 20000;
+const TRANSFER_TIMEOUT_MS = 5 * 60 * 1000;
+
+// "The backend is not there": a reverse proxy answering for a server that is
+// down or restarting. Treated like no answer at all, so the offline copies
+// are used instead of an error page.
+const GATEWAY_STATUSES = [502, 503, 504];
+
 // Create axios instance
 const api = axios.create({
   // Without a timeout a hung backend leaves loading spinners up forever
-  timeout: 20000,
+  timeout: REQUEST_TIMEOUT_MS,
   baseURL: API_URL,
   headers: {
     'Content-Type': 'application/json',
@@ -23,6 +35,13 @@ api.interceptors.request.use(
     const token = localStorage.getItem('token');
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
+    }
+    // Uploads (multipart bodies) and downloads (blobs)
+    const isTransfer = (typeof FormData !== 'undefined' && config.data instanceof FormData)
+      || config.responseType === 'blob';
+    if (isTransfer) {
+      config.isTransfer = true;
+      if (config.timeout === REQUEST_TIMEOUT_MS) config.timeout = TRANSFER_TIMEOUT_MS;
     }
     return config;
   },
@@ -40,19 +59,30 @@ api.interceptors.response.use(
     return response;
   },
   (error) => {
-    if (error.response) {
+    if (error.response && !GATEWAY_STATUSES.includes(error.response.status)) {
       // The backend answered, even if with an error status — we are online
       noteBackendReachable();
       // Handle 401 Unauthorized errors (expired token, etc.)
       if (error.response.status === 401) {
-        // Only logout if not on login/register/reset pages
-        const publicPaths = ['/login', '/register', '/forgot-password', '/reset-password'];
-        if (!publicPaths.some(path => window.location.pathname.startsWith(path))) {
-          localStorage.removeItem('token');
-          localStorage.removeItem('user');
-          window.location.href = '/login?sessionExpired=true'; // Redirect with flag
+        const here = window.location.pathname;
+        localStorage.removeItem('token');
+        localStorage.removeItem('user');
+        // The sign-in pages handle their own errors, and a public share link
+        // works without a session: a visitor whose old token was rejected
+        // must keep seeing the shared trip, not be sent to the login page.
+        const stayPaths = ['/login', '/register', '/forgot-password', '/reset-password', '/trip/public'];
+        if (!stayPaths.some(path => here.startsWith(path))) {
+          // `from` brings them back to where they were after signing in
+          const from = encodeURIComponent(here + window.location.search);
+          window.location.href = `/login?sessionExpired=true&from=${from}`;
         }
       }
+    } else if (error.response) {
+      // 502/503/504: something answered, but not the backend
+      noteNetworkFailure();
+    } else if (error.config?.isTransfer && error.code === 'ECONNABORTED') {
+      // A big upload or download ran out of time. That says the file is too
+      // heavy for this connection, not that we are offline.
     } else {
       // No response at all: network error or timeout — treat as offline
       noteNetworkFailure();
@@ -61,8 +91,23 @@ api.interceptors.response.use(
   }
 );
 
+// How the online store asks "is the backend there?" while the app believes it
+// is offline. A bare fetch (no interceptors) of a small public endpoint, and
+// the answer must look like ours: a captive portal answers every URL with its
+// own login page.
+setReachabilityProbe(async () => {
+  const response = await fetch(`${API_URL}/auth/config`, {
+    cache: 'no-store',
+    signal: AbortSignal.timeout(5000),
+  });
+  if (!response.ok) return false;
+  const body = await response.json().catch(() => null);
+  return typeof body?.registration_open === 'boolean';
+});
+
 // Auth API
 export const authAPI = {
+  getConfig: () => api.get('/auth/config'),
   register: (userData) => api.post('/auth/register', userData),
   login: (credentials) => api.post('/auth/login', credentials),
   getCurrentUser: () => api.get('/auth/me'),
@@ -92,7 +137,7 @@ export const userAPI = {
     },
   }),
   changePassword: (passwordData) => api.put('/users/password', passwordData),
-  searchUsers: (query) => api.get(`/users/search?query=${query}`),
+  // `password` is the plain string; it is wrapped here
   deleteAccount: (password) => api.delete('/users/account', {
     data: { password }
   }),
@@ -116,6 +161,8 @@ export const tripAPI = {
   shareTrip: (tripId, shareData) => api.post(`/trips/${tripId}/share`, shareData),
   removeTripMember: (tripId, userId) => api.delete(`/trips/${tripId}/members/${userId}`),
   updateMemberRole: (tripId, userId, role) => api.put(`/trips/${tripId}/members/${userId}/role`, { role }),
+  leaveTrip: (tripId) => api.delete(`/trips/${tripId}/members/me`),
+  transferOwnership: (tripId, userId) => api.put(`/trips/${tripId}/owner`, { user_id: userId }),
   setMyEndDate: (tripId, endDate) => api.put(`/trips/${tripId}/members/me/end-date`, { end_date: endDate }),
   generatePublicShareToken: (tripId) => api.post(`/trips/${tripId}/public-share`),
   revokePublicShareToken: (tripId) => api.delete(`/trips/${tripId}/public-share`),

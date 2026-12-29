@@ -103,11 +103,26 @@ export const getDB = async () => {
 };
 
 /**
+ * Resolve once a write transaction has actually been committed. A request's
+ * own onsuccess fires before the commit, and a full disk aborts at commit —
+ * resolving early would report "saved" for data that was never stored.
+ */
+const whenCommitted = (transaction) => new Promise((resolve, reject) => {
+  transaction.oncomplete = () => resolve();
+  transaction.onerror = (event) => reject(event.target.error);
+  transaction.onabort = (event) => reject(event.target.error || new Error('Offline storage write was aborted'));
+});
+
+/**
  * Save a trip data for offline use
  * @param {Object} tripData - The complete trip data object including nested arrays
+ * @param {Object} [options]
+ * @param {string} [options.savedAt] - Timestamp to record instead of "now".
+ *   The freshness label promises that EVERYTHING is on the device as of that
+ *   moment, so a refresh that could not fetch every part keeps the old one.
  * @returns {Promise} A promise that resolves when the trip is saved
  */
-export const saveTripOffline = async (tripData) => {
+export const saveTripOffline = async (tripData, { savedAt } = {}) => {
   try {
     const db = await getDB();
     const transaction = db.transaction([TRIPS_STORE], 'readwrite');
@@ -117,15 +132,13 @@ export const saveTripOffline = async (tripData) => {
     const normalizedTripData = {
       ...tripData,
       id: normalizeId(tripData.id),
-      offlineSavedAt: new Date().toISOString()
+      offlineSavedAt: savedAt || new Date().toISOString()
     };
     
-    return new Promise((resolve, reject) => {
-      const request = store.put(normalizedTripData);
-      
-      request.onsuccess = () => resolve();
-      request.onerror = (event) => reject(event.target.error);
-    });
+    const committed = whenCommitted(transaction);
+    store.put(normalizedTripData);
+    await committed;
+    return normalizedTripData.offlineSavedAt;
   } catch (error) {
     console.error('Error saving trip offline:', error);
     throw error;
@@ -155,16 +168,25 @@ export const saveDocumentOffline = async (documentInfo, blob) => {
       offlineSavedAt: new Date().toISOString()
     };
     
-    return new Promise((resolve, reject) => {
-      const request = store.put(docToSave);
-      
-      request.onsuccess = () => resolve();
-      request.onerror = (event) => reject(event.target.error);
-    });
+    const committed = whenCommitted(transaction);
+    store.put(docToSave);
+    await committed;
   } catch (error) {
     console.error('Error saving document offline:', error);
     throw error;
   }
+};
+
+/**
+ * Remove one stored document (deleted on the server, or no longer shared).
+ * @param {number|string} documentId
+ */
+export const removeDocumentOffline = async (documentId) => {
+  const db = await getDB();
+  const transaction = db.transaction([DOCUMENTS_STORE], 'readwrite');
+  const committed = whenCommitted(transaction);
+  transaction.objectStore(DOCUMENTS_STORE).delete(normalizeId(documentId));
+  await committed;
 };
 
 /**
@@ -360,4 +382,54 @@ export const getAllOfflineTrips = async () => {
     console.error('Error getting all offline trips:', error);
     throw error;
   }
+};
+
+// ---------------------------------------------------------------------------
+// Whose data is this?
+//
+// Snapshots hold whole trips plus document blobs (tickets, passport scans) and
+// are readable without a session — that is the point of offline mode, where a
+// traveller's token may long have expired. The flip side is that they must not
+// outlive the person on this device:
+//   - an explicit logout removes them (releaseOfflineData)
+//   - someone else signing in removes them (claimOfflineData)
+// A session that merely EXPIRED keeps them: that is the legitimate offline
+// case, and the same user signing back in finds them where they were.
+//
+// Ownership is tracked per device, not per snapshot, so copies saved by older
+// builds (which carry no owner) are covered too.
+// ---------------------------------------------------------------------------
+const OWNER_KEY = 'offlineOwnerId';
+
+/** Remove every saved trip and document from this device. */
+export const clearOfflineData = async () => {
+  const db = await getDB();
+  return new Promise((resolve, reject) => {
+    const transaction = db.transaction([TRIPS_STORE, DOCUMENTS_STORE], 'readwrite');
+    transaction.objectStore(TRIPS_STORE).clear();
+    transaction.objectStore(DOCUMENTS_STORE).clear();
+    transaction.oncomplete = () => resolve();
+    transaction.onerror = (event) => reject(event.target.error);
+    transaction.onabort = (event) => reject(event.target.error);
+  });
+};
+
+/**
+ * Record that `userId` is the person using this device. If the saved copies
+ * belong to somebody else, they are removed first.
+ */
+export const claimOfflineData = async (userId) => {
+  if (userId === null || userId === undefined) return;
+  const owner = String(userId);
+  const previous = localStorage.getItem(OWNER_KEY);
+  if (previous && previous !== owner) {
+    await clearOfflineData();
+  }
+  localStorage.setItem(OWNER_KEY, owner);
+};
+
+/** Explicit logout: nothing of the previous user stays on the device. */
+export const releaseOfflineData = async () => {
+  localStorage.removeItem(OWNER_KEY);
+  await clearOfflineData();
 };

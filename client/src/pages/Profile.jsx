@@ -11,6 +11,7 @@ import toast from 'react-hot-toast';
 import { getImageUrl } from '../utils/imageUtils';
 import { getTimeFormatPreference, setTimeFormatPreference } from '../utils/timeFormat';
 import { useTranslation } from 'react-i18next';
+import { confirmLogout } from '../utils/logoutFlow';
 import {
   User, Mail, Lock, Camera, Save, Trash2, LogOut,
   AlertTriangle, Bell, BellOff, Shield, Eye, EyeOff, Check, Clock
@@ -207,7 +208,7 @@ const Profile = () => {
     }
     try {
       setIsDeleting(true);
-      await userAPI.deleteAccount({ password: deletePassword });
+      await userAPI.deleteAccount(deletePassword);
       toast.success(t('auth.accountDeleted'));
       logout();
       navigate('/login');
@@ -219,6 +220,7 @@ const Profile = () => {
   };
 
   const handleLogout = () => {
+    if (!confirmLogout(t)) return;
     logout();
     toast.success(t('auth.logoutSuccess'));
     navigate('/login');

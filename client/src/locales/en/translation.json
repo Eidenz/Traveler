@@ -144,7 +144,10 @@
     "timeFormatHelp": "How exact times are displayed on this device",
     "timeFormatAuto": "Auto",
     "homeCurrency": "Home currency",
-    "homeCurrencyHelp": "Shared budget amounts are converted to this for you (ISO code)"
+    "homeCurrencyHelp": "Shared budget amounts are converted to this for you (ISO code)",
+    "logoutOfflineConfirm": "You are offline. Logging out removes the trips and documents saved on this device, and you will not be able to get them back until you are online again. Log out anyway?",
+    "registrationClosed": "Sign-up is closed on this server. Ask whoever runs it for an account.",
+    "sessionExpired": "Your session has expired. Please sign in again."
   },
   "forgotPassword": {
     "title": "Forgot Password",
@@ -218,7 +221,8 @@
     "recapOpen": "Relive this trip",
     "archivedTrips": "Archived Trips",
     "tripEnds": "Trip ends",
-    "yourTripEnds": "Your trip ends — the group continues until {{date}}"
+    "yourTripEnds": "Your trip ends — the group continues until {{date}}",
+    "accessRevoked": "You no longer have access to this trip"
   },
   "transportation": {
     "title": "Transportation",
@@ -344,7 +348,8 @@
     "newLinks": "New links to add",
     "quotaTooltip": "Your upload allowance for this trip",
     "quotaUsage": "{{used}} / {{total}} used",
-    "quotaFull": "Storage limit reached — you have used your full upload quota for this trip. Delete some of your documents to free up space."
+    "quotaFull": "Storage limit reached — you have used your full upload quota for this trip. Delete some of your documents to free up space.",
+    "attachFailed": "Saved, but a document could not be added. Remove it from the list or try again."
   },
   "offline": {
     "saveOffline": "Save Offline",
@@ -361,7 +366,11 @@
     "savedWithDocs": "Saved for offline use with {{count}} documents",
     "savedPartialDocs": "Saved for offline use ({{count}} documents, some could not be downloaded)",
     "removed": "Removed from offline storage",
-    "checklistReadOnly": "Checklists are read-only while offline"
+    "checklistReadOnly": "Checklists are read-only while offline",
+    "removeWhileOffline": "You are offline — the saved copy is kept so you do not lose it.",
+    "removeConfirm": "Remove this trip and its documents from this device? You can save it again while you are online.",
+    "stillOffline": "Still no connection to the server",
+    "tryAgain": "Try again"
   },
   "sharing": {
     "shareTrip": "Share Trip",
@@ -383,12 +392,12 @@
     "publicLinkCreated": "Public link created",
     "publicLinkRevoked": "Public link revoked",
     "publicLinkActive": "Anyone with this link can view the trip",
-    "publicLinkNote": "Sensitive information like confirmation codes and documents are hidden in public view.",
+    "publicLinkNote": "Confirmation codes, notes and documents are hidden in public view.",
     "noPublicLink": "No public link created yet. Create one to share this trip with anyone.",
     "noPublicLinkNotOwner": "No public link available. Only the trip owner can create one.",
     "createPublicLink": "Create public link",
     "publicViewBanner": "You are viewing a public trip. Some information may be hidden.",
-    "publicViewNotice": "This is a public view. Sensitive information like confirmation codes and documents are hidden.",
+    "publicViewNotice": "This is a public view. Confirmation codes, notes and documents are hidden.",
     "travelers": "Travelers",
     "myLastDay": "Your last day",
     "myLastDayDesc": "Leaving before the others? Set your own last day — with \"Just my plans\" on, the timeline stops there.",
@@ -396,7 +405,15 @@
     "endDateSet": "Your last day is set to {{date}}",
     "endDateCleared": "You now stay for the whole trip",
     "stayWholeTrip": "Stay the whole trip",
-    "personalDatesHint": "Your dates — you leave before the group"
+    "personalDatesHint": "Your dates — you leave before the group",
+    "linkCopyFailed": "Could not copy — select the link and copy it manually",
+    "removeConfirm": "Remove {{name}} from this trip?",
+    "makeOwner": "Make owner",
+    "makeOwnerConfirm": "Make {{name}} the owner of this trip? You will stay on it as an editor, and only the new owner will be able to manage members or delete it.",
+    "ownerChanged": "{{name}} now owns this trip",
+    "leaveTrip": "Leave this trip",
+    "leaveConfirm": "Leave this trip? You will lose access to it until someone shares it with you again.",
+    "leftTrip": "You left the trip"
   },
   "dashboard": {
     "title": "Dashboard",
@@ -610,7 +627,9 @@
     "includeShares": "Include my shared splits",
     "noLimit": "No spending limit",
     "noLimitHint": "Track and settle expenses without a cap",
-    "totalSpentLabel": "Total spent"
+    "totalSpentLabel": "Total spent",
+    "formerMember": "Former member",
+    "confirmDeleteExpense": "Delete this expense?"
   },
   "errors": {
     "required": "{{field}} is required",
@@ -624,7 +643,11 @@
     "permissionDenied": "Permission denied. Make sure you have edit access to this trip.",
     "serverError": "Server error",
     "failedFetch": "Failed to load trips",
-    "invalidLink": "Invalid or expired share link"
+    "invalidLink": "Invalid or expired share link",
+    "crashTitle": "Something went wrong",
+    "crashMessage": "This screen ran into a problem. Your data is safe — reload the page, or go back to your trips.",
+    "reload": "Reload",
+    "backToTrips": "Back to my trips"
   },
   "realtime": {
     "live": "Live",
@@ -674,7 +697,8 @@
     "freeDay": "Nothing planned — enjoy the free day!",
     "documents": "Documents",
     "allDocuments": "All trip documents",
-    "sleepingTonight": "Sleeping tonight"
+    "sleepingTonight": "Sleeping tonight",
+    "arrival": "Arrival"
   },
   "recap": {
     "title": "Trip recap",
@@ -765,5 +789,8 @@
     "departure": "Departure",
     "arrival": "Arrival",
     "viewDocuments": "View documents ({{count}})"
+  },
+  "map": {
+    "loadFailed": "The map could not be loaded."
   }
 }

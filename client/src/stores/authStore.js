@@ -2,7 +2,7 @@
 import { create } from 'zustand';
 import { authAPI } from '../services/api';
 import { jwtDecode } from 'jwt-decode';
-import { getAllOfflineTrips } from '../utils/offlineStorage';
+import { getAllOfflineTrips, claimOfflineData, releaseOfflineData } from '../utils/offlineStorage';
 import { isOnline } from './onlineStore';
 
 const getStoredAuth = () => {
@@ -44,8 +44,21 @@ const getStoredAuth = () => {
   };
 };
 
+// Offline copies on this device belong to whoever is signed in (see
+// offlineStorage.js). Failures only mean "nothing was cleaned up", never a
+// reason to block signing in or out.
+const claimOffline = (user) => {
+  if (user?.id === undefined || user?.id === null) return Promise.resolve();
+  return claimOfflineData(user.id).catch((error) => {
+    console.error('Could not claim offline data:', error);
+  });
+};
+
+const initialAuth = getStoredAuth();
+if (initialAuth.isAuthenticated) claimOffline(initialAuth.user);
+
 const useAuthStore = create((set, get) => ({
-  ...getStoredAuth(),
+  ...initialAuth,
   loading: false,
   error: null,
   isOfflineMode: false, // New state for offline mode
@@ -102,7 +115,9 @@ const useAuthStore = create((set, get) => ({
       
       localStorage.setItem('token', token);
       localStorage.setItem('user', JSON.stringify(user));
-      
+      // Drop offline copies left by a different user of this device
+      await claimOffline(user);
+
       set({
         token,
         user,
@@ -129,7 +144,9 @@ const useAuthStore = create((set, get) => ({
       
       localStorage.setItem('token', token);
       localStorage.setItem('user', JSON.stringify(user));
-      
+      // Drop offline copies left by a different user of this device
+      await claimOffline(user);
+
       set({
         token,
         user,
@@ -147,10 +164,19 @@ const useAuthStore = create((set, get) => ({
     }
   },
 
-  // Logout a user
+  // Logout a user. Ending a real session also removes the trips and
+  // documents saved on this device — otherwise the next person to open the
+  // app offline would get them without signing in. Leaving the placeholder
+  // "offline user" mode is not a logout and keeps them.
   logout: () => {
+    const endsRealSession = !!get().token && !get().isOfflineMode;
     localStorage.removeItem('token');
     localStorage.removeItem('user');
+    if (endsRealSession) {
+      releaseOfflineData().catch((error) => {
+        console.error('Could not remove offline data on logout:', error);
+      });
+    }
     
     set({
       token: null,
@@ -171,12 +197,26 @@ const useAuthStore = create((set, get) => ({
   // app load so active users never hit the token expiry. Failures are
   // ignored: a 401 is already handled by the api interceptor's global
   // logout, and network errors are normal for this app when travelling.
-  refreshSession: async () => {
+  //
+  // `olderThanMs` skips the call while the current token is still young —
+  // used for the "came back to the tab" refresh, which fires often.
+  refreshSession: async ({ olderThanMs = 0 } = {}) => {
     const { token, isAuthenticated, isOfflineMode } = get();
     if (!token || !isAuthenticated || isOfflineMode || !isOnline()) return;
+    if (olderThanMs > 0) {
+      try {
+        const { iat } = jwtDecode(token);
+        if (iat && Date.now() - iat * 1000 < olderThanMs) return;
+      } catch {
+        return;
+      }
+    }
     try {
       const response = await authAPI.refresh();
-      if (response.data?.token) {
+      // Only if this is still the session the request was made for: a slow
+      // answer arriving after a logout (or after someone else signed in) must
+      // not put the old token back.
+      if (response.data?.token && get().token === token) {
         get().setToken(response.data.token);
       }
     } catch (error) {

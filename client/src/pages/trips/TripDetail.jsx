@@ -10,12 +10,13 @@ import toast from 'react-hot-toast';
 import dayjs from 'dayjs';
 
 // API and stores
-import { tripAPI, transportAPI, lodgingAPI, activityAPI, checklistAPI, documentAPI } from '../../services/api';
+import { tripAPI, transportAPI, lodgingAPI, activityAPI, checklistAPI } from '../../services/api';
 import useAuthStore from '../../stores/authStore';
 import {
   isTripAvailableOffline, saveTripOffline, removeTripOffline,
-  saveDocumentOffline, getDocumentsForReference, getTripOffline
+  getDocumentsForReference, getTripOffline
 } from '../../utils/offlineStorage';
+import { syncTripDocumentsOffline } from '../../utils/offlineSync';
 
 // Real-time collaboration
 import { useRealtimeUpdates } from '../../hooks/useRealtimeUpdates';
@@ -23,7 +24,7 @@ import usePanelWidth from '../../hooks/usePanelWidth';
 import useOnlineStore, { isOnline } from '../../stores/onlineStore';
 
 // Components
-import TripMap from '../../components/trips/TripMap';
+import { TripMap } from '../../components/maps/LazyMaps';
 import TripTimeline from '../../components/trips/TripTimeline';
 import TripPanelHeader from '../../components/trips/TripPanelHeader';
 import TripMembers from '../../components/trips/TripMembers';
@@ -43,6 +44,23 @@ import AddItemModal from '../../components/trips/AddItemModal';
 import ItemDetailView from '../../components/trips/ItemDetailView';
 import Modal from '../../components/ui/Modal';
 
+// Helpers for the live-update handlers below. Every event comes from the
+// server after a write and also reaches the author's own tab (next to the
+// refetch their save triggers), so handlers must be idempotent. They MERGE
+// into the existing row because a broadcast carries the bare table row,
+// without the per-viewer fields the list queries add (has_documents, loaded
+// checklist items, ...). Ids are compared numerically: some payloads were
+// built from URL params and arrive as strings.
+const sameId = (a, b) => Number(a) === Number(b);
+const upsertById = (list, row) => {
+  if (!row) return list;
+  const index = list.findIndex(x => sameId(x.id, row.id));
+  if (index === -1) return [...list, row];
+  const next = [...list];
+  next[index] = { ...list[index], ...row };
+  return next;
+};
+
 const TripDetail = () => {
   const { tripId } = useParams();
   const { user } = useAuthStore();
@@ -58,6 +76,8 @@ const TripDetail = () => {
   const [activities, setActivities] = useState([]);
   const [checklists, setChecklists] = useState([]);
   const [loading, setLoading] = useState(true);
+  // Which trip's live data is currently on screen (see fetchTripData)
+  const loadedTripRef = useRef(null);
 
   // Offline state
   const [isAvailableOffline, setIsAvailableOffline] = useState(false);
@@ -138,100 +158,91 @@ const TripDetail = () => {
 
   // Real-time update handlers
   const realtimeHandlers = useMemo(() => ({
-    onActivityCreate: (activity) => {
-      setActivities(prev => [...prev, activity]);
-    },
-    onActivityUpdate: (activity) => {
-      setActivities(prev => prev.map(a => a.id === activity.id ? activity : a));
-    },
-    onActivityDelete: (activityId) => {
-      setActivities(prev => prev.filter(a => a.id !== activityId));
-    },
-    onLodgingCreate: (lodging) => {
-      setLodging(prev => [...prev, lodging]);
-    },
-    onLodgingUpdate: (updatedLodging) => {
-      setLodging(prev => prev.map(l => l.id === updatedLodging.id ? updatedLodging : l));
-    },
-    onLodgingDelete: (lodgingId) => {
-      setLodging(prev => prev.filter(l => l.id !== lodgingId));
-    },
-    onTransportCreate: (transport) => {
-      setTransportation(prev => [...prev, transport]);
-    },
-    onTransportUpdate: (updatedTransport) => {
-      setTransportation(prev => prev.map(t => t.id === updatedTransport.id ? updatedTransport : t));
-    },
-    onTransportDelete: (transportId) => {
-      setTransportation(prev => prev.filter(t => t.id !== transportId));
-    },
+    onActivityCreate: (activity) => setActivities(prev => upsertById(prev, activity)),
+    onActivityUpdate: (activity) => setActivities(prev => upsertById(prev, activity)),
+    onActivityDelete: (activityId) => setActivities(prev => prev.filter(a => !sameId(a.id, activityId))),
+    onLodgingCreate: (item) => setLodging(prev => upsertById(prev, item)),
+    onLodgingUpdate: (item) => setLodging(prev => upsertById(prev, item)),
+    onLodgingDelete: (lodgingId) => setLodging(prev => prev.filter(l => !sameId(l.id, lodgingId))),
+    onTransportCreate: (item) => setTransportation(prev => upsertById(prev, item)),
+    onTransportUpdate: (item) => setTransportation(prev => upsertById(prev, item)),
+    onTransportDelete: (transportId) => setTransportation(prev => prev.filter(tr => !sameId(tr.id, transportId))),
     onTripUpdate: (updatedTrip) => {
-      setTrip(prev => ({ ...prev, ...updatedTrip }));
+      setTrip(prev => (prev ? { ...prev, ...updatedTrip } : prev));
     },
-    onMemberAdd: (member) => {
-      setMembers(prev => [...prev, member]);
-    },
+    onMemberAdd: (member) => setMembers(prev => upsertById(prev, member)),
     onMemberRemove: (userId) => {
-      setMembers(prev => prev.filter(m => m.id !== userId));
+      setMembers(prev => prev.filter(m => !sameId(m.id, userId)));
     },
     onMemberRoleChange: ({ userId, role }) => {
-      setMembers(prev => prev.map(m => m.id === userId ? { ...m, role } : m));
+      setMembers(prev => prev.map(m => sameId(m.id, userId) ? { ...m, role } : m));
     },
-    onChecklistCreate: (checklist) => {
-      setChecklists(prev => [...prev, checklist]);
-    },
-    onChecklistUpdate: (checklist) => {
-      setChecklists(prev => prev.map(c => c.id === checklist.id ? checklist : c));
-    },
+    // upsert keeps the `items` this client already loaded for the list
+    onChecklistCreate: (checklist) => setChecklists(prev => upsertById(prev, checklist)),
+    onChecklistUpdate: (checklist) => setChecklists(prev => upsertById(prev, checklist)),
     onChecklistDelete: (checklistId) => {
-      setChecklists(prev => prev.filter(c => c.id !== checklistId));
+      setChecklists(prev => prev.filter(c => !sameId(c.id, checklistId)));
     },
     onChecklistItemToggle: (data) => {
-      // Update item in checklist - this is handled by TripChecklist component
-      // via its own data fetching, so we just trigger a refetch if needed
       setChecklists(prev => prev.map(c => {
-        if (c.id === data.checklistId && c.items) {
-          return {
-            ...c,
-            items: c.items.map(i => i.id === data.itemId ? data.item : i)
-          };
-        }
-        return c;
+        if (!sameId(c.id, data.checklistId) || !c.items) return c;
+        return {
+          ...c,
+          items: c.items.map(i => sameId(i.id, data.itemId)
+            // The payload describes the OTHER member's tick: take the shared
+            // progress from it but keep this user's own checkbox as it is.
+            ? { ...i, ...data.item, current_user_status: i.current_user_status }
+            : i)
+        };
       }));
     },
     onChecklistItemCreate: (data) => {
       setChecklists(prev => prev.map(c => {
-        if (c.id === data.checklistId && c.items) {
-          return {
-            ...c,
-            items: [...c.items, data.item],
-            total_items: (c.total_items || 0) + 1
-          };
-        }
-        return c;
+        if (!sameId(c.id, data.checklistId) || !c.items) return c;
+        if (c.items.some(i => sameId(i.id, data.item.id))) return c;
+        return {
+          ...c,
+          items: [...c.items, { current_user_status: 'pending', user_statuses: [], ...data.item }],
+          total_items: (c.total_items || 0) + 1
+        };
       }));
     },
     onChecklistItemDelete: (data) => {
       setChecklists(prev => prev.map(c => {
-        if (c.id === data.checklistId && c.items) {
-          return {
-            ...c,
-            items: c.items.filter(i => i.id !== data.itemId),
-            total_items: Math.max((c.total_items || 0) - 1, 0)
-          };
-        }
-        return c;
+        if (!sameId(c.id, data.checklistId) || !c.items) return c;
+        if (!c.items.some(i => sameId(i.id, data.itemId))) return c;
+        return {
+          ...c,
+          items: c.items.filter(i => !sameId(i.id, data.itemId)),
+          total_items: Math.max((c.total_items || 0) - 1, 0)
+        };
       }));
+    },
+    onReconnect: () => catchUpRef.current(),
+    // The owner removed this user from the trip while they had it open
+    onAccessRevoked: (data) => {
+      if (data?.tripId !== tripId) return;
+      toast.error(t('trips.accessRevoked', 'You no longer have access to this trip'));
+      navigate('/trips');
     }
-  }), []);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }), [tripId]);
 
-  // Initialize real-time updates. Creates/updates are broadcast by the server
-  // on write, so only the delete emitters are needed here.
-  const {
-    emitActivityDelete,
-    emitLodgingDelete,
-    emitTransportDelete,
-  } = useRealtimeUpdates(tripId, realtimeHandlers);
+  // Live updates: every event is broadcast by the server after the write
+  // (including deletes), so this page only listens.
+  useRealtimeUpdates(tripId, realtimeHandlers);
+
+  // Catch up on what live updates could not deliver: after the socket
+  // reconnects (events were missed while it was down) and when the page comes
+  // back to the foreground (a phone suspends the connection in the pocket).
+  const catchUpRef = useRef(() => {});
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') catchUpRef.current();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, []);
 
   // Fetch trip data. The isStale flag guards against fast trip→trip
   // navigation: without it a slow response for the previous trip can
@@ -254,33 +265,55 @@ const TripDetail = () => {
     setOfflineSavedAt(offlineTrip?.offlineSavedAt || null);
   };
 
+  // Checklists with their items, for the offline snapshot. Returns null when
+  // they could not all be fetched, so the caller keeps what it already had
+  // instead of overwriting saved lists with nothing.
+  const loadChecklistsForSnapshot = async () => {
+    try {
+      const cls = (await checklistAPI.getTripChecklists(tripId)).data.checklists || [];
+      return await Promise.all(
+        cls.map(async (checklist) => {
+          const res = await checklistAPI.getChecklist(checklist.id);
+          return { ...checklist, items: res.data.items || [] };
+        })
+      );
+    } catch (error) {
+      console.error('Error fetching checklists for offline snapshot:', error);
+      return null;
+    }
+  };
+
   // Keep the offline snapshot fresh: whenever the trip is opened online and a
-  // snapshot exists, silently re-save the data (documents keep whatever the
-  // last manual save downloaded — they're heavy and rarely change).
+  // snapshot exists, silently bring it up to date — trip data, checklists and
+  // documents (only files not yet on the device are downloaded).
+  //
+  // The "saved … ago" label is only moved forward when EVERY part made it.
+  // After a partial refresh the newer data is stored, but the label keeps the
+  // time of the last complete copy, so it never claims more than is there.
   const refreshOfflineSnapshot = async (data) => {
     try {
-      let checklistsWithItems = [];
+      const previous = await getTripOffline(tripId).catch(() => null);
+      const freshChecklists = await loadChecklistsForSnapshot();
+
+      let documentsComplete = false;
       try {
-        const cls = (await checklistAPI.getTripChecklists(tripId)).data.checklists || [];
-        checklistsWithItems = await Promise.all(
-          cls.map(async (checklist) => {
-            const res = await checklistAPI.getChecklist(checklist.id);
-            return { ...checklist, items: res.data.items || [] };
-          })
-        );
+        const result = await syncTripDocumentsOffline(tripId);
+        documentsComplete = result.failed === 0;
       } catch (error) {
-        console.error('Error refreshing checklists for offline snapshot:', error);
+        console.error('Error syncing documents for offline snapshot:', error);
       }
-      await saveTripOffline({
+
+      const complete = freshChecklists !== null && documentsComplete;
+      const savedAt = await saveTripOffline({
         id: tripId,
         ...data.trip,
         members: data.members,
         transportation: data.transportation,
         lodging: data.lodging,
         activities: data.activities,
-        checklists: checklistsWithItems,
-      });
-      setOfflineSavedAt(new Date().toISOString());
+        checklists: freshChecklists ?? previous?.checklists ?? [],
+      }, complete ? {} : { savedAt: previous?.offlineSavedAt });
+      setOfflineSavedAt(savedAt);
     } catch (error) {
       console.error('Error auto-refreshing offline snapshot:', error);
     }
@@ -307,7 +340,10 @@ const TripDetail = () => {
 
   const fetchTripData = async (isStale = () => false) => {
     try {
-      setLoading(true);
+      // The full-page spinner is for the FIRST load of a trip only. This
+      // function also runs after every save, and blanking the page each time
+      // reset the scroll position, rebuilt both maps and closed open dialogs.
+      if (loadedTripRef.current !== tripId) setLoading(true);
 
       const isOffline = !isOnline();
       const offlineAvailable = await isTripAvailableOffline(tripId);
@@ -333,6 +369,7 @@ const TripDetail = () => {
 
       const response = await tripAPI.getTripById(tripId);
       if (isStale()) return;
+      loadedTripRef.current = tripId;
       setTrip(response.data.trip);
       setMembers(response.data.members);
       setTransportation(response.data.transportation);
@@ -347,8 +384,15 @@ const TripDetail = () => {
       if (isStale()) return;
       console.error('Error fetching trip:', error);
 
-      if (!isOnline()) {
-        const offlineTrip = await getTripOffline(tripId);
+      // A background refresh that fails leaves what is on screen alone
+      if (loadedTripRef.current === tripId) return;
+
+      // Use the saved copy whenever the trip cannot be loaded, whatever the
+      // reason (no network, server down, server error) — except when the
+      // server says this user may not see it, or that it no longer exists.
+      const status = error.response?.status;
+      if (![401, 403, 404].includes(status)) {
+        const offlineTrip = await getTripOffline(tripId).catch(() => null);
         if (isStale()) return;
         if (offlineTrip) {
           setTrip(offlineTrip);
@@ -368,6 +412,14 @@ const TripDetail = () => {
         setLoading(false);
       }
     }
+  };
+
+  // Quiet reload used by the catch-up hooks above (reconnect / foreground).
+  // Offline there is nothing to catch up with.
+  catchUpRef.current = () => {
+    if (!isOnline()) return;
+    fetchTripData();
+    fetchChecklists();
   };
 
   // Panel resize handlers
@@ -780,6 +832,16 @@ const TripDetail = () => {
   // Offline handling
   const handleSaveOffline = async () => {
     if (isAvailableOffline) {
+      // Removing deletes the trip AND every downloaded document from this
+      // device. Without a connection there is no way to get them back, which
+      // is exactly when a stray tap on the "available offline" chip hurts.
+      if (!isOnline()) {
+        toast.error(t('offline.removeWhileOffline', 'You are offline — the saved copy is kept so you do not lose it.'));
+        return;
+      }
+      if (!window.confirm(t('offline.removeConfirm', 'Remove this trip and its documents from this device? You can save it again while you are online.'))) {
+        return;
+      }
       try {
         setIsSavingOffline(true);
         await removeTripOffline(tripId);
@@ -796,17 +858,7 @@ const TripDetail = () => {
         setIsSavingOffline(true);
 
         // Snapshot checklists with their items so they can be browsed offline
-        let checklistsWithItems = checklists;
-        try {
-          checklistsWithItems = await Promise.all(
-            checklists.map(async (checklist) => {
-              const response = await checklistAPI.getChecklist(checklist.id);
-              return { ...checklist, items: response.data.items || [] };
-            })
-          );
-        } catch (error) {
-          console.error('Error fetching checklist items for offline save:', error);
-        }
+        const checklistsWithItems = (await loadChecklistsForSnapshot()) ?? checklists;
 
         await saveTripOffline({
           id: tripId,
@@ -822,28 +874,16 @@ const TripDetail = () => {
         let docCount = 0;
         let docErrors = 0;
         try {
-          const response = await documentAPI.getAllTripDocuments(tripId);
-          const documents = response.data.documents || [];
-          for (const doc of documents) {
-            try {
-              // Link documents have no file — store metadata only
-              if (doc.file_type === 'link') {
-                await saveDocumentOffline({ ...doc, trip_id: tripId }, null);
-                docCount++;
-                continue;
-              }
-              const blobResponse = await documentAPI.viewDocumentAsBlob(doc.id);
-              await saveDocumentOffline({ ...doc, trip_id: tripId }, blobResponse.data);
-              docCount++;
-            } catch (docError) {
-              docErrors++;
-              console.error(`Error saving document ${doc.id} offline:`, docError);
-            }
-          }
+          const result = await syncTripDocumentsOffline(tripId);
+          docCount = result.stored;
+          docErrors = result.failed;
         } catch (error) {
           docErrors++;
           console.error('Error fetching trip documents for offline save:', error);
         }
+
+        // Ask the browser not to evict this data under storage pressure
+        navigator.storage?.persist?.().catch(() => {});
 
         setIsAvailableOffline(true);
         setOfflineSavedAt(new Date().toISOString());
@@ -1241,12 +1281,6 @@ const TripDetail = () => {
                   fetchTripData();
                   handleCloseWizard();
                 }}
-                onDelete={(itemType, deletedItemId) => {
-                  // Emit socket event for real-time deletion updates
-                  if (itemType === 'activity') emitActivityDelete(deletedItemId);
-                  else if (itemType === 'lodging') emitLodgingDelete(deletedItemId);
-                  else if (itemType === 'transport') emitTransportDelete(deletedItemId);
-                }}
                 onClose={handleCloseWizard}
               />
             ) : showDocumentPanel ? (
@@ -1319,7 +1353,6 @@ const TripDetail = () => {
         tripEndDate={trip?.end_date}
         members={members}
         onSuccess={fetchTripData}
-        onDelete={(itemType, deletedItemId) => emitTransportDelete(deletedItemId)}
       />
 
       <LodgingModal
@@ -1331,7 +1364,6 @@ const TripDetail = () => {
         tripEndDate={trip?.end_date}
         members={members}
         onSuccess={fetchTripData}
-        onDelete={(itemType, deletedItemId) => emitLodgingDelete(deletedItemId)}
       />
 
       <ActivityModal
@@ -1347,7 +1379,6 @@ const TripDetail = () => {
         tripEndDate={trip?.end_date}
         members={members}
         onSuccess={fetchTripData}
-        onDelete={(itemType, deletedItemId) => emitActivityDelete(deletedItemId)}
       />
 
       {/* Create-from-timeline modal (mobile) — starts on the type chooser

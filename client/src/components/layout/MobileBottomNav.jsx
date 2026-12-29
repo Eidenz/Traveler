@@ -3,6 +3,7 @@ import React, { useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { Map, DollarSign, PlusCircle, Calendar, Menu, X, User, LogOut, Lightbulb, FileText, Sun } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { confirmLogout } from '../../utils/logoutFlow';
 import useAuthStore from '../../stores/authStore';
 import toast from 'react-hot-toast';
 
@@ -35,6 +36,7 @@ const MobileBottomNav = () => {
   const currentTripId = tripMatch && tripMatch[1] !== 'new' ? tripMatch[1] : null;
 
   const handleLogout = () => {
+    if (!confirmLogout(t)) return;
     logout();
     toast.success(t('auth.logoutSuccess', 'Logged out successfully'));
     navigate('/login');
