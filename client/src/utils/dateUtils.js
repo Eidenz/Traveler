@@ -90,3 +90,43 @@ export const formatDate = (value, pattern = 'MMM D, YYYY') => {
     return moment.format(pattern);
   }
 };
+
+/**
+ * Trip items that no day of the trip shows.
+ *
+ * The timeline only has days from the trip's start to its end. Shortening or
+ * moving a trip can leave items dated outside that range: they still exist
+ * (and still count in the tab badges) but appear on no day, so there is no
+ * card left to open them from. Edit Trip uses this to warn before saving,
+ * and the timeline to list them in a section of their own.
+ *
+ * - an activity is outside when its date is;
+ * - a stay when neither its check-in nor its check-out day is in range
+ *   (those are the two days it is shown on);
+ * - a transport when it does not touch any trip day and is not the
+ *   "arrives the evening before" leg the timeline shows ahead of day 1.
+ */
+export const findItemsOutsideTrip = ({ startDate, endDate, activities = [], lodging = [], transportation = [] }) => {
+  const day = (value) => (value ? dayjs(String(value).slice(0, 10)).format('YYYY-MM-DD') : null);
+  const start = day(startDate);
+  const end = day(endDate);
+  if (!start || !end) return { activities: [], lodging: [], transportation: [], count: 0 };
+
+  const inRange = (d) => !!d && d >= start && d <= end;
+  const dayBeforeStart = dayjs(start).subtract(1, 'day').format('YYYY-MM-DD');
+
+  const outside = {
+    activities: activities.filter((a) => !inRange(day(a.date))),
+    lodging: lodging.filter((l) => !inRange(day(l.check_in)) && !inRange(day(l.check_out))),
+    transportation: transportation.filter((t) => {
+      const departure = day(t.departure_date);
+      const arrival = day(t.arrival_date) || departure;
+      if (!departure) return false;
+      const touchesTrip = departure <= end && arrival >= start;
+      const eveningBefore = departure < start && arrival === dayBeforeStart;
+      return !touchesTrip && !eveningBefore;
+    }),
+  };
+  outside.count = outside.activities.length + outside.lodging.length + outside.transportation.length;
+  return outside;
+};

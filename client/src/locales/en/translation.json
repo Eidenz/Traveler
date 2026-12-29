@@ -223,7 +223,9 @@
     "archivedTrips": "Archived Trips",
     "tripEnds": "Trip ends",
     "yourTripEnds": "Your trip ends — the group continues until {{date}}",
-    "accessRevoked": "You no longer have access to this trip"
+    "accessRevoked": "You no longer have access to this trip",
+    "outsideDatesConfirm_one": "{{count}} planned item falls outside these dates. It is kept, but will only appear in an \"Outside the trip dates\" list until you move it or change the dates back. Save anyway?",
+    "outsideDatesConfirm_other": "{{count}} planned items fall outside these dates. They are kept, but will only appear in an \"Outside the trip dates\" list until you move them or change the dates back. Save anyway?"
   },
   "transportation": {
     "title": "Transportation",
@@ -785,7 +787,9 @@
     "splitBetween": "Split equally between"
   },
   "timeline": {
-    "addToDay": "Add to this day"
+    "addToDay": "Add to this day",
+    "outsideTitle": "Outside the trip dates",
+    "outsideHint": "Dated before or after the trip, so no day shows them. Open one to change its date, or adjust the trip dates."
   },
   "itemDetail": {
     "confirmationCode": "Confirmation code",

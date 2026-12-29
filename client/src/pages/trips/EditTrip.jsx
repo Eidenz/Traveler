@@ -1,7 +1,7 @@
 // client/src/pages/trips/EditTrip.jsx
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
-import { toLocalDate, toDateString } from '../../utils/dateUtils';
+import { toLocalDate, toDateString, findItemsOutsideTrip } from '../../utils/dateUtils';
 import { ArrowLeft, Calendar, MapPin, Upload, X, Image as ImageIcon } from 'lucide-react';
 import DatePicker from 'react-datepicker';
 import 'react-datepicker/dist/react-datepicker.css';
@@ -31,6 +31,7 @@ const EditTrip = () => {
   const [coverImagePreview, setCoverImagePreview] = useState(null);
   const [existingCoverImage, setExistingCoverImage] = useState(null);
   const [removeCover, setRemoveCover] = useState(false);
+  const [tripItems, setTripItems] = useState({ activities: [], lodging: [], transportation: [] });
   const [loading, setLoading] = useState(false);
   const [fetchLoading, setFetchLoading] = useState(true);
   const [errors, setErrors] = useState({});
@@ -42,6 +43,12 @@ const EditTrip = () => {
         setFetchLoading(true);
         const response = await tripAPI.getTripById(tripId);
         const trip = response.data.trip;
+        // Kept to warn when new dates would leave some of them outside the trip
+        setTripItems({
+          activities: response.data.activities || [],
+          lodging: response.data.lodging || [],
+          transportation: response.data.transportation || [],
+        });
         
         // Set form data from response
         setFormData({
@@ -157,6 +164,21 @@ const EditTrip = () => {
     e.preventDefault();
     
     if (validateForm()) {
+      // Shortening or moving the trip can leave planned items outside it.
+      // They are not deleted, but no day shows them any more — say so first.
+      const outside = findItemsOutsideTrip({
+        startDate: toDateString(formData.start_date),
+        endDate: toDateString(formData.end_date),
+        ...tripItems,
+      });
+      if (outside.count > 0 && !window.confirm(t('trips.outsideDatesConfirm', {
+        count: outside.count,
+        defaultValue_one: '{{count}} planned item falls outside these dates. It is kept, but will only appear in an "Outside the trip dates" list until you move it or change the dates back. Save anyway?',
+        defaultValue_other: '{{count}} planned items fall outside these dates. They are kept, but will only appear in an "Outside the trip dates" list until you move them or change the dates back. Save anyway?',
+      }))) {
+        return;
+      }
+
       try {
         setLoading(true);
         

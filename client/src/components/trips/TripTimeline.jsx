@@ -1,6 +1,6 @@
 // client/src/components/trips/TripTimeline.jsx
 import React, { useState } from 'react';
-import { formatDate } from '../../utils/dateUtils';
+import { formatDate, findItemsOutsideTrip } from '../../utils/dateUtils';
 import {
   Plus, MapPin, Clock, Calendar, Ticket, FileText,
   ChevronDown, ChevronRight, Plane, Train, Bus, Car, Ship, MoreHorizontal, Bed, Coffee
@@ -603,6 +603,18 @@ const TripTimeline = ({
 
   const days = getDays();
 
+  // Items dated outside the trip (after its dates were shortened or moved):
+  // no day shows them, so they get a section of their own — otherwise they
+  // exist, count in the tab badges, and cannot be reached from anywhere.
+  // Measured against the trip's real dates, not a personal end date.
+  const outside = findItemsOutsideTrip({
+    startDate: trip.start_date,
+    endDate: trip.end_date,
+    activities: categoryFilter ? [] : activities,
+    lodging: categoryFilter === 'transport' ? [] : lodging,
+    transportation: categoryFilter === 'lodging' ? [] : transportation,
+  });
+
   return (
     <div className="p-6">
       {/* Trip header */}
@@ -684,6 +696,47 @@ const TripTimeline = ({
             categoryFilter={categoryFilter}
           />
         ))}
+
+        {outside.count > 0 && (
+          <div className="mb-6 ml-14 rounded-xl border border-dashed border-amber-300 dark:border-amber-700 bg-amber-50/60 dark:bg-amber-900/10 p-3">
+            <p className="text-sm font-medium text-amber-800 dark:text-amber-300">
+              {t('timeline.outsideTitle', 'Outside the trip dates')}
+            </p>
+            <p className="text-xs text-amber-700/80 dark:text-amber-400/80 mt-0.5 mb-2">
+              {t('timeline.outsideHint', 'Dated before or after the trip, so no day shows them. Open one to change its date, or adjust the trip dates.')}
+            </p>
+            <div className="space-y-2">
+              {outside.transportation.map(transport => (
+                <TransportMini
+                  key={`outside-transport-${transport.id}`}
+                  transport={transport}
+                  onClick={onTransportClick}
+                  onDocumentClick={onDocumentClick}
+                  members={members}
+                />
+              ))}
+              {outside.lodging.map(stay => (
+                <LodgingMini
+                  key={`outside-lodging-${stay.id}`}
+                  lodging={stay}
+                  onClick={onLodgingClick}
+                  onDocumentClick={onDocumentClick}
+                  members={members}
+                />
+              ))}
+              {outside.activities.map(activity => (
+                <ActivityCard
+                  key={`outside-activity-${activity.id}`}
+                  activity={activity}
+                  onClick={onActivityClick}
+                  onDocumentClick={onDocumentClick}
+                  canEdit={canEdit}
+                  members={members}
+                />
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* End marker — with a personal end date it's your departure, not
             the group's, so say so */}

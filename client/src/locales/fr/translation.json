@@ -223,7 +223,9 @@
     "archivedTrips": "Voyages archivés",
     "tripEnds": "Fin du voyage",
     "yourTripEnds": "Fin de votre voyage — le groupe continue jusqu’au {{date}}",
-    "accessRevoked": "Vous n'avez plus accès à ce voyage"
+    "accessRevoked": "Vous n'avez plus accès à ce voyage",
+    "outsideDatesConfirm_one": "{{count}} élément prévu se trouve hors de ces dates. Il est conservé, mais n'apparaîtra que dans une liste « Hors des dates du voyage » tant que vous ne l'aurez pas déplacé ou rétabli les dates. Enregistrer quand même ?",
+    "outsideDatesConfirm_other": "{{count}} éléments prévus se trouvent hors de ces dates. Ils sont conservés, mais n'apparaîtront que dans une liste « Hors des dates du voyage » tant que vous ne les aurez pas déplacés ou rétabli les dates. Enregistrer quand même ?"
   },
   "transportation": {
     "title": "Transport",
@@ -785,7 +787,9 @@
     "splitBetween": "Partagée à parts égales entre"
   },
   "timeline": {
-    "addToDay": "Ajouter à ce jour"
+    "addToDay": "Ajouter à ce jour",
+    "outsideTitle": "Hors des dates du voyage",
+    "outsideHint": "Datés avant ou après le voyage : aucun jour ne les affiche. Ouvrez-en un pour changer sa date, ou ajustez les dates du voyage."
   },
   "itemDetail": {
     "confirmationCode": "Code de confirmation",
