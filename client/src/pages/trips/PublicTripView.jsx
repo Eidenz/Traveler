@@ -9,6 +9,7 @@ import toast from 'react-hot-toast';
 
 import { tripAPI } from '../../services/api';
 import { TripMap } from '../../components/maps/LazyMaps';
+import useIsDesktop from '../../hooks/useIsDesktop';
 import TripTimeline from '../../components/trips/TripTimeline';
 import TabNav from '../../components/trips/TabNav';
 import { getImageUrl } from '../../utils/imageUtils';
@@ -25,6 +26,8 @@ const PublicTripView = () => {
   const [lodging, setLodging] = useState([]);
   const [activities, setActivities] = useState([]);
   const [loading, setLoading] = useState(true);
+  // Only the visible layout mounts its map (see hooks/useIsDesktop)
+  const isDesktop = useIsDesktop();
   const [activeTab, setActiveTab] = useState('timeline');
   const [isResizing, setIsResizing] = useState(false);
   const MIN_PANEL_WIDTH = 400;
@@ -299,6 +302,7 @@ const PublicTripView = () => {
               opacity: mobileMapVisible ? 1 : 0.5,
             }}
           >
+            {!isDesktop && (
             <TripMap
               trip={trip}
               activities={activities}
@@ -307,6 +311,7 @@ const PublicTripView = () => {
               onActivityClick={() => { }}
               compact={true}
             />
+            )}
 
             {/* Map toggle button when hidden */}
             {!mobileMapVisible && (
@@ -588,6 +593,7 @@ const PublicTripView = () => {
         {/* Right Panel - Map */}
         {hasMapboxToken && (
           <div className="flex-1 relative">
+            {isDesktop && (
             <TripMap
               trip={trip}
               activities={activities}
@@ -595,6 +601,7 @@ const PublicTripView = () => {
               lodging={lodging}
               onActivityClick={() => { }}
             />
+            )}
           </div>
         )}
       </div>

@@ -25,6 +25,7 @@ import useOnlineStore, { isOnline } from '../../stores/onlineStore';
 
 // Components
 import { TripMap } from '../../components/maps/LazyMaps';
+import useIsDesktop from '../../hooks/useIsDesktop';
 import TripTimeline from '../../components/trips/TripTimeline';
 import TripPanelHeader from '../../components/trips/TripPanelHeader';
 import TripMembers from '../../components/trips/TripMembers';
@@ -76,6 +77,8 @@ const TripDetail = () => {
   const [activities, setActivities] = useState([]);
   const [checklists, setChecklists] = useState([]);
   const [loading, setLoading] = useState(true);
+  // Only the visible layout mounts its map (see hooks/useIsDesktop)
+  const isDesktop = useIsDesktop();
   // Which trip's live data is currently on screen (see fetchTripData)
   const loadedTripRef = useRef(null);
 
@@ -991,6 +994,7 @@ const TripDetail = () => {
               height: mobileViewState === 'map' ? '100%' : `${mobileMapHeight}px`,
             }}
           >
+            {!isDesktop && (
             <TripMap
               trip={trip}
               activities={visibleActivities}
@@ -1001,6 +1005,7 @@ const TripDetail = () => {
               focusCategory={activeTab === 'transport' ? 'transport' : activeTab === 'lodging' ? 'lodging' : null}
               compact={mobileViewState === 'split'} // Full controls when in map mode
             />
+            )}
           </div>
         )}
 
@@ -1305,7 +1310,7 @@ const TripDetail = () => {
                 onClose={() => setDetailItem(null)}
                 onDocumentClick={handleViewDocument}
               />
-            ) : (
+            ) : isDesktop ? (
               <TripMap
                 trip={trip}
                 activities={visibleActivities}
@@ -1315,7 +1320,7 @@ const TripDetail = () => {
                 selectedActivityId={selectedActivityId}
                 focusCategory={activeTab === 'transport' ? 'transport' : activeTab === 'lodging' ? 'lodging' : null}
               />
-            )}
+            ) : null}
           </div>
         )}
       </div>

@@ -22,6 +22,7 @@ import useBrainstormStore, { screenToWorld, ITEM_W, ITEM_H } from '../../stores/
 import BoardCanvas from '../../components/brainstorm/board/BoardCanvas';
 import ColorPalette from '../../components/brainstorm/board/ColorPalette';
 import { BrainstormMap } from '../../components/maps/LazyMaps';
+import useIsDesktop from '../../hooks/useIsDesktop';
 import BrainstormItemModal from '../../components/brainstorm/BrainstormItemModal';
 
 const Brainstorm = ({ tripId: propTripId, fromDashboard = false }) => {
@@ -33,6 +34,8 @@ const Brainstorm = ({ tripId: propTripId, fromDashboard = false }) => {
   const [trip, setTrip] = useState(null);
   const [members, setMembers] = useState([]);
   const [loading, setLoading] = useState(true);
+  // Only the visible layout mounts its map (see hooks/useIsDesktop)
+  const isDesktop = useIsDesktop();
   const [searchQuery, setSearchQuery] = useState('');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState(null);
@@ -623,7 +626,7 @@ const Brainstorm = ({ tripId: propTripId, fromDashboard = false }) => {
         )}
 
         {/* Map pane (desktop) */}
-        {showMapPanel && (
+        {showMapPanel && isDesktop && (
           <div className="hidden md:block flex-1 relative min-w-[260px]">
             <BrainstormMap
               items={items}
@@ -639,7 +642,7 @@ const Brainstorm = ({ tripId: propTripId, fromDashboard = false }) => {
       </div>
 
       {/* Mobile fullscreen map */}
-      {showMapPanel && mobileMapOpen && (
+      {showMapPanel && mobileMapOpen && !isDesktop && (
         <div className="md:hidden fixed inset-0 z-40 bg-gray-900">
           <BrainstormMap
             items={items}
