@@ -31,9 +31,9 @@ const apiKeyRoutes = require('./routes/apiKeys');
 // Database initialization
 const { initializeDatabase, db } = require('./db/database'); // Added db export
 
-// Email Service
-const { sendEmail } = require('./utils/emailService'); // Added
-const { getUserById } = require('./controllers/tripController'); // Added
+// Trip reminder emails (scheduled below)
+const { sendTripReminders } = require('./utils/tripReminders');
+const { formatEmailDate } = require('./utils/emailService');
 const { getFallbackImageUrl } = require('./utils/ssrUtils');
 
 // Escape values interpolated into server-rendered HTML meta tags.
@@ -46,9 +46,6 @@ const escapeHtml = (value) => String(value ?? '').replace(
 
 // Email Queue Service
 const { initializeEmailQueue, startEmailQueueProcessor } = require('./utils/emailQueueService');
-
-// Weather Service
-const { getWeatherForTrip } = require('./utils/weatherService');
 
 // Refuse to start without a real signing secret — tokens signed with a weak or
 // default secret can be forged, which would let anyone impersonate any account.
@@ -81,7 +78,8 @@ if (process.env.TRUST_PROXY) {
 }
 
 // Create uploads directory if it doesn't exist
-const uploadsDir = path.join(__dirname, 'uploads');
+const { UPLOADS_ROOT } = require('./utils/uploadPaths');
+const uploadsDir = UPLOADS_ROOT;
 if (!fs.existsSync(uploadsDir)) {
   fs.mkdirSync(uploadsDir, { recursive: true });
 }
@@ -172,7 +170,7 @@ app.use('/uploads/documents', (req, res) => {
 // Remaining uploads are user-visible images (avatars, covers, banners) rendered
 // in <img> tags without auth headers. nosniff stops a mislabelled file from
 // being interpreted as HTML/script on this origin.
-app.use('/uploads', express.static(path.join(__dirname, 'uploads'), {
+app.use('/uploads', express.static(uploadsDir, {
   setHeaders: (res) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
   },
@@ -198,61 +196,12 @@ if (process.env.NODE_ENV === 'production') {
   // Serve the static files from the React app
   const frontendBuildPath = path.join(__dirname, '../client/dist');
 
-  // --- SSR for Social Media Meta Tags ---
-  // This handler intercepts requests for specific trip pages to inject meta tags
-  // for social media sharing cards (e.g., on Facebook, Twitter).
-  app.get('/trips/:tripId', async (req, res, next) => {
-    try {
-      const { tripId } = req.params;
-
-      // Fetch basic trip details. No authentication needed as this is for public crawlers.
-      const trip = db.prepare('SELECT name, description, location, start_date, end_date, cover_image FROM trips WHERE id = ?').get(tripId);
-
-      // If trip doesn't exist, pass to the next handler (the SPA) to show a 404 page.
-      if (!trip) {
-        return next();
-      }
-
-      const indexPath = path.join(frontendBuildPath, 'index.html');
-      let htmlData = fs.readFileSync(indexPath, 'utf8');
-
-      // Prepare data for meta tags
-      const pageTitle = trip.name;
-      const tripDates = `${new Date(trip.start_date).toLocaleDateString()} - ${new Date(trip.end_date).toLocaleDateString()}`;
-      const pageDescription = (trip.description || `A trip to ${trip.location || 'an amazing place'} from ${tripDates}.`).substring(0, 160);
-      const protocol = req.get('x-forwarded-proto') || req.protocol;
-      const host = req.get('host');
-      const fullUrl = `${protocol}://${host}${req.originalUrl}`;
-
-      let fullImageUrl = getFallbackImageUrl('trip'); // Use a default fallback
-      if (trip.cover_image) {
-        // Handle both external URLs and local paths
-        fullImageUrl = trip.cover_image.startsWith('http')
-          ? trip.cover_image
-          : `${protocol}://${host}${trip.cover_image}`;
-      }
-
-      // Construct meta tags
-      const oembedUrl = `${protocol}://${host}/api/oembed?url=${encodeURIComponent(fullUrl)}&format=json`;
-      const metaTags = `
-        <title>${escapeHtml(pageTitle)}</title>
-        <meta name="description" content="${escapeHtml(pageDescription)}">
-        <meta property="og:title" content="${escapeHtml(pageTitle)}">
-        <meta property="og:description" content="${escapeHtml(pageDescription)}">
-        <meta property="og:image" content="${escapeHtml(fullImageUrl)}">
-        <meta property="og:url" content="${escapeHtml(fullUrl)}">
-        <meta property="og:type" content="website">
-        <meta name="twitter:card" content="summary_large_image">
-        <link rel="alternate" type="application/json+oembed" href="${escapeHtml(oembedUrl)}" title="${escapeHtml(pageTitle)}" />
-      `;
-
-      htmlData = htmlData.replace('</head>', `${metaTags}</head>`);
-      res.header('Content-Type', 'text/html').send(htmlData);
-    } catch (err) {
-      console.error('SSR Meta Tag Error (Trip):', err);
-      next(); // Fallback to SPA on error
-    }
-  });
+  // --- Link-preview meta tags ---
+  // Only PUBLIC share links get server-rendered meta tags (below). A regular
+  // /trips/:tripId URL is answered with the plain app shell: previews are
+  // fetched by crawlers that hold no session, so rendering one here would
+  // hand a private trip's name, dates, description and cover to anyone who
+  // has (or guesses, or once had) its id.
 
   // SSR for public trip share links
   app.get('/trip/public/:token', async (req, res, next) => {
@@ -266,7 +215,7 @@ if (process.env.NODE_ENV === 'production') {
       let htmlData = fs.readFileSync(indexPath, 'utf8');
 
       const pageTitle = trip.name;
-      const tripDates = `${new Date(trip.start_date).toLocaleDateString()} - ${new Date(trip.end_date).toLocaleDateString()}`;
+      const tripDates = `${formatEmailDate(trip.start_date)} - ${formatEmailDate(trip.end_date)}`;
       const pageDescription = (trip.description || `A trip to ${trip.location || 'an amazing place'} from ${tripDates}.`).substring(0, 160);
       const protocol = req.get('x-forwarded-proto') || req.protocol;
       const host = req.get('host');
@@ -302,6 +251,13 @@ if (process.env.NODE_ENV === 'production') {
 
   app.use(express.static(path.join(__dirname, '../client/dist')));
 
+  // A build file that does not exist is a 404, not the app shell. Answering
+  // a stale client's request for an old /assets/*.js with index.html makes
+  // the browser (and the service worker cache) treat HTML as a script.
+  app.use('/assets', (req, res) => {
+    res.status(404).type('text/plain').send('Not found');
+  });
+
   // For any request that doesn't match the above routes, send the React app
   app.get('*', (req, res) => {
     res.sendFile(path.join(__dirname, '../client/dist/index.html'));
@@ -323,112 +279,13 @@ app.use((err, req, res, next) => {
 });
 
 // --- Trip Reminder Cron Job ---
-// Schedule to run every day at 8:00 AM server time
-cron.schedule('0 8 * * *', async () => {
-  try {
-    const today = new Date();
-    const tomorrow = new Date(today);
-    tomorrow.setDate(today.getDate() + 1);
-    const tomorrowDateString = tomorrow.toISOString().split('T')[0]; // YYYY-MM-DD format
-
-    // Find trips starting tomorrow
-    const tripsStartingTomorrow = db.prepare('SELECT * FROM trips WHERE start_date = ? AND archived_at IS NULL').all(tomorrowDateString);
-
-    for (const trip of tripsStartingTomorrow) {
-      // Get all members of the trip
-      const members = db.prepare(`
-                SELECT u.id, u.name, u.email, u.receiveEmails
-                FROM users u
-                JOIN trip_members tm ON u.id = tm.user_id
-                WHERE tm.trip_id = ? AND u.receiveEmails = 1
-            `).all(trip.id);
-
-      if (members.length === 0) continue;
-
-      // --- Prepare common email data ---
-      const firstLodging = db.prepare('SELECT name, address, confirmation_code FROM lodging WHERE trip_id = ? ORDER BY check_in ASC LIMIT 1').get(trip.id);
-      const firstTransport = db.prepare('SELECT type, company, from_location, to_location, departure_time, confirmation_code FROM transportation WHERE trip_id = ? AND departure_date = ? ORDER BY departure_time ASC LIMIT 1').get(trip.id, tomorrowDateString);
-      const firstActivity = db.prepare('SELECT name, time, location, confirmation_code FROM activities WHERE trip_id = ? AND date = ? ORDER BY time ASC LIMIT 1').get(trip.id, tomorrowDateString);
-      const checklists = db.prepare('SELECT id FROM checklists WHERE trip_id = ?').all(trip.id);
-
-      // Fetch real weather data from Open-Meteo (free, no API key needed)
-      let weather = null;
-      if (trip.location) {
-        try {
-          weather = await getWeatherForTrip(trip.location, tomorrowDateString);
-          if (weather) {
-            console.log(`Weather for ${trip.name}: ${weather.temp}°C, ${weather.condition}`);
-          }
-        } catch (weatherError) {
-          console.error(`Failed to fetch weather for trip ${trip.name}:`, weatherError.message);
-        }
-      }
-
-      const commonEmailData = {
-        tripName: trip.name,
-        tripDestination: trip.location || 'Unknown Destination',
-        tripImage: trip.cover_image ? `${process.env.FRONTEND_URL}${trip.cover_image}` : 'https://example.com/default-trip.png',
-        tripStartDate: new Date(trip.start_date).toLocaleDateString(),
-        tripEndDate: new Date(trip.end_date).toLocaleDateString(),
-        tripLink: `${process.env.FRONTEND_URL}/trips/${trip.id}`,
-        offlineLink: `${process.env.FRONTEND_URL}/trips/${trip.id}?offline=true`, // Example link
-        privacyLink: `${process.env.FRONTEND_URL}/privacy`,
-        termsLink: `${process.env.FRONTEND_URL}/terms`,
-        unsubscribeLink: `${process.env.FRONTEND_URL}/unsubscribe`,
-        facebookLink: 'https://facebook.com',
-        twitterLink: 'https://twitter.com',
-        instagramLink: 'https://instagram.com',
-        // First day details
-        firstLodgingName: firstLodging?.name || 'N/A',
-        firstLodgingAddress: firstLodging?.address || 'N/A',
-        hasCheckIn: !!firstLodging,
-        checkInTime: 'Afternoon', // Placeholder, get from lodging if available
-        firstLodgingCode: firstLodging?.confirmation_code || '',
-        hasFirstDayTransport: !!firstTransport,
-        firstTransportType: firstTransport?.type || '',
-        firstTransportCompany: firstTransport?.company || '',
-        firstTransportFrom: firstTransport?.from_location || '',
-        firstTransportTo: firstTransport?.to_location || '',
-        firstTransportTime: firstTransport?.departure_time || 'Morning',
-        firstTransportCode: firstTransport?.confirmation_code || '',
-        hasFirstDayActivity: !!firstActivity,
-        firstActivityName: firstActivity?.name || '',
-        firstActivityTime: firstActivity?.time || 'Anytime',
-        firstActivityLocation: firstActivity?.location || '',
-        firstActivityCode: firstActivity?.confirmation_code || '',
-        // Weather (only include if we got valid data)
-        hasWeather: !!weather,
-        weatherIcon: weather?.icon || '',
-        weatherTemp: weather?.temp || '',
-        weatherTempMax: weather?.tempMax || '',
-        weatherTempMin: weather?.tempMin || '',
-        weatherCondition: weather?.condition || '',
-        // Checklists
-        hasChecklists: checklists.length > 0,
-      };
-
-      // Send email to each member
-      for (const member of members) {
-        const memberSpecificData = {
-          ...commonEmailData,
-          userName: member.name,
-          userEmail: member.email,
-        };
-
-        sendEmail(
-          member.email,
-          `Reminder: Your trip to ${trip.name} starts tomorrow!`,
-          'trip-reminder-template',
-          memberSpecificData
-        );
-      }
-    }
-  } catch (error) {
+// Every day at 08:00 UTC: email the members of trips that start tomorrow.
+cron.schedule('0 8 * * *', () => {
+  sendTripReminders().catch((error) => {
     console.error('Error running trip reminder job:', error);
-  }
+  });
 }, {
-  scheduled: true,
-  timezone: "UTC" // Or your server's timezone e.g., "Europe/London"
+  timezone: 'UTC'
 });
 
 

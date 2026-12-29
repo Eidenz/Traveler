@@ -105,15 +105,20 @@ const queueNotificationsForTripMembers = (tripId, updaterId, updateType, updateD
  */
 const getPendingNotifications = () => {
     try {
-        const cutoffTime = new Date(Date.now() - QUEUE_DURATION_MS).toISOString();
+        // created_at is SQLite's CURRENT_TIMESTAMP ('YYYY-MM-DD HH:MM:SS', UTC).
+        // The cutoff must be produced in that same format: an ISO string
+        // ('...T...Z') sorts after every row of the same day, which made the
+        // whole queue look overdue and sent each digest within minutes
+        // instead of after the batching window.
+        const cutoffModifier = `-${Math.round(QUEUE_DURATION_MS / 1000)} seconds`;
 
         // Get all notifications for users that have at least one notification older than the queue duration
         // This ensures we don't send partial batches
         const usersWithOldNotifications = db.prepare(`
       SELECT DISTINCT user_id, trip_id
       FROM email_queue
-      WHERE created_at <= ?
-    `).all(cutoffTime);
+      WHERE created_at <= datetime('now', ?)
+    `).all(cutoffModifier);
 
         if (usersWithOldNotifications.length === 0) {
             return [];
@@ -147,7 +152,7 @@ const getPendingNotifications = () => {
                         type: n.update_type,
                         data: JSON.parse(n.update_data),
                         updaterName: n.updater_name,
-                        updaterAvatar: n.updater_avatar ? `${process.env.FRONTEND_URL}${n.updater_avatar}` : 'https://example.com/default-avatar.png',
+                        updaterAvatar: n.updater_avatar ? `${process.env.FRONTEND_URL}${n.updater_avatar}` : null,
                         createdAt: n.created_at
                     }))
                 });
@@ -266,12 +271,8 @@ const processEmailQueue = () => {
 
                 // Common links
                 appLink: `${process.env.FRONTEND_URL}/dashboard`,
-                privacyLink: `${process.env.FRONTEND_URL}/privacy`,
-                termsLink: `${process.env.FRONTEND_URL}/terms`,
-                unsubscribeLink: `${process.env.FRONTEND_URL}/unsubscribe`,
-                facebookLink: 'https://facebook.com',
-                twitterLink: 'https://twitter.com',
-                instagramLink: 'https://instagram.com'
+                // Where the "email notifications" switch lives
+                settingsLink: `${process.env.FRONTEND_URL}/profile`
             };
 
             // Send the batched email

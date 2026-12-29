@@ -26,7 +26,7 @@ router.get('/:activityId', getActivity);
 router.post(
   '/trip/:tripId',
   requireEditAccess,
-  upload.single('banner_image'),  // Add file upload middleware
+  upload.image('banner_image'),  // Add file upload middleware
   [
     body('name').not().isEmpty().withMessage('Activity name is required'),
     body('date').not().isEmpty().withMessage('Activity date is required')
@@ -38,7 +38,7 @@ router.post(
 router.put(
   '/:activityId',
   requireEditAccess,
-  upload.single('banner_image'),  // Add file upload middleware
+  upload.image('banner_image'),  // Add file upload middleware
   [
     body('name').not().isEmpty().withMessage('Activity name is required'),
     body('date').not().isEmpty().withMessage('Activity date is required')

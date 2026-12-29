@@ -11,6 +11,8 @@ const {
   setTripArchived,
   getTripRecap,
   removeTripMember,
+  leaveTrip,
+  transferOwnership,
   updateMemberRole,
   updateMyEndDate,
   generatePublicShareToken,
@@ -42,7 +44,7 @@ router.get('/:tripId/documents', checkTripAccess(), getAllTripDocuments);
 // Create a new trip
 router.post(
   '/',
-  upload.single('cover_image'),
+  upload.image('cover_image'),
   [
     body('name').not().isEmpty().withMessage('Trip name is required'),
     body('start_date').not().isEmpty().withMessage('Start date is required'),
@@ -55,7 +57,7 @@ router.post(
 router.put(
   '/:tripId',
   requireEditAccess,
-  upload.single('cover_image'),
+  upload.image('cover_image'),
   [
     body('name').not().isEmpty().withMessage('Trip name is required'),
     body('start_date').not().isEmpty().withMessage('Start date is required'),
@@ -78,8 +80,15 @@ router.post(
   shareTrip
 );
 
+// Leave a trip yourself (any member but the owner). Registered before the
+// :userId route below, which would otherwise take "me" for a user id.
+router.delete('/:tripId/members/me', checkTripAccess(), leaveTrip);
+
 // Remove a user from a trip
 router.delete('/:tripId/members/:userId', requireOwnerAccess, removeTripMember);
+
+// Hand the trip over to another member (owner only)
+router.put('/:tripId/owner', requireOwnerAccess, transferOwnership);
 
 // Update a member's role
 router.put(

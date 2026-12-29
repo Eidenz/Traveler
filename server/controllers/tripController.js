@@ -1,14 +1,17 @@
 // server/controllers/tripController.js
 const { db } = require('../db/database');
+const { resolveUpload } = require('../utils/uploadPaths');
 const { validationResult } = require('express-validator');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { generateTripId, isValidTripId } = require('../utils/idGenerator');
-const { sendEmail } = require('../utils/emailService'); // Added
+const { sendEmail, formatEmailDate } = require('../utils/emailService');
 const { getRate, isValidCode } = require('../utils/currencyService');
 const { attachParticipants } = require('../utils/itemParticipants');
 const { computeSettlement } = require('./budgetController');
+const { removeUserFromTrip, emitToTrip } = require('../utils/socketService');
+const { findUserByEmail } = require('../utils/userLookup');
 
 // Helper function to get user details
 const getUserById = (userId) => {
@@ -212,12 +215,23 @@ const updateTrip = (req, res) => {
     if (req.file) {
       // Delete old image if exists and not the default
       if (trip.cover_image && !trip.cover_image.includes('default')) {
-        const oldImagePath = path.join(__dirname, '..', trip.cover_image);
+        const oldImagePath = resolveUpload(trip.cover_image);
         if (fs.existsSync(oldImagePath)) {
           fs.unlinkSync(oldImagePath);
         }
       }
       coverImage = `/uploads/trips/${req.file.filename}`;
+    } else if (req.body.remove_cover === 'true' || req.body.remove_cover === true) {
+      // Explicit removal (the edit form's "remove cover" button)
+      if (trip.cover_image && !trip.cover_image.includes('default')) {
+        try {
+          const oldImagePath = resolveUpload(trip.cover_image);
+          if (fs.existsSync(oldImagePath)) fs.unlinkSync(oldImagePath);
+        } catch (err) {
+          console.error('Error deleting removed cover image:', err);
+        }
+      }
+      coverImage = null;
     }
 
     // Update trip
@@ -231,6 +245,9 @@ const updateTrip = (req, res) => {
 
     // Get updated trip
     const updatedTrip = db.prepare('SELECT * FROM trips WHERE id = ?').get(tripId);
+
+    // Members with the trip open see the new name, dates or cover at once
+    emitToTrip(tripId, 'trip:updated', updatedTrip);
 
     return res.status(200).json({
       message: 'Trip updated successfully',
@@ -496,42 +513,49 @@ const deleteTrip = (req, res) => {
     db.prepare('BEGIN TRANSACTION').run();
 
     try {
-      // Delete trip documents
-      const tripDocs = db.prepare('SELECT * FROM documents WHERE reference_type = ? AND reference_id = ?').all('trip', tripId);
-      const transportDocs = db.prepare(`
-        SELECT d.* FROM documents d
-        JOIN transportation t ON d.reference_id = t.id
-        WHERE d.reference_type = 'transportation' AND t.trip_id = ?
-      `).all(tripId);
-      const lodgingDocs = db.prepare(`
-        SELECT d.* FROM documents d
-        JOIN lodging l ON d.reference_id = l.id
-        WHERE d.reference_type = 'lodging' AND l.trip_id = ?
-      `).all(tripId);
-      const activityDocs = db.prepare(`
-        SELECT d.* FROM documents d
-        JOIN activities a ON d.reference_id = a.id
-        WHERE d.reference_type = 'activity' AND a.trip_id = ?
-      `).all(tripId);
+      // Every document of the trip, whatever it is attached to. Selected by
+      // the document's own trip_id (with the reference lookups as a fallback
+      // for rows older than that column). The documents table has no foreign
+      // key to trips, so the rows are deleted here too — they used to stay
+      // behind for ever after their files were removed.
+      const allDocs = db.prepare(`
+        SELECT d.id, d.file_path FROM documents d
+        WHERE d.trip_id = ?
+           OR (d.reference_type = 'trip' AND d.reference_id = ?)
+           OR (d.reference_type = 'transportation' AND d.reference_id IN (SELECT id FROM transportation WHERE trip_id = ?))
+           OR (d.reference_type = 'lodging' AND d.reference_id IN (SELECT id FROM lodging WHERE trip_id = ?))
+           OR (d.reference_type = 'activity' AND d.reference_id IN (SELECT id FROM activities WHERE trip_id = ?))
+      `).all(tripId, tripId, tripId, tripId, tripId);
 
-      const allDocs = [...tripDocs, ...transportDocs, ...lodgingDocs, ...activityDocs];
+      // Pictures stored for the trip's items and brainstorm board
+      const pictures = [
+        ...db.prepare('SELECT banner_image AS p FROM transportation WHERE trip_id = ? AND banner_image IS NOT NULL').all(tripId),
+        ...db.prepare('SELECT banner_image AS p FROM lodging WHERE trip_id = ? AND banner_image IS NOT NULL').all(tripId),
+        ...db.prepare('SELECT banner_image AS p FROM activities WHERE trip_id = ? AND banner_image IS NOT NULL').all(tripId),
+        ...db.prepare('SELECT image_path AS p FROM brainstorm_items WHERE trip_id = ? AND image_path IS NOT NULL').all(tripId),
+      ].map((row) => row.p);
 
-      // Delete document files
-      allDocs.forEach(doc => {
+      const removeFile = (storedPath) => {
         try {
-          const filePath = path.join(__dirname, '..', doc.file_path);
-          if (fs.existsSync(filePath)) {
-            fs.unlinkSync(filePath);
-          }
+          const filePath = resolveUpload(storedPath);
+          if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
         } catch (err) {
-          console.error(`Error deleting file: ${doc.file_path}`, err);
+          console.error(`Error deleting file: ${storedPath}`, err);
         }
-      });
+      };
+
+      allDocs.forEach((doc) => removeFile(doc.file_path));
+      pictures.forEach(removeFile);
+
+      if (allDocs.length > 0) {
+        const placeholders = allDocs.map(() => '?').join(',');
+        db.prepare(`DELETE FROM documents WHERE id IN (${placeholders})`).run(...allDocs.map((d) => d.id));
+      }
 
       // Delete cover image
       if (trip.cover_image && !trip.cover_image.includes('default')) {
         try {
-          const coverPath = path.join(__dirname, '..', trip.cover_image);
+          const coverPath = resolveUpload(trip.cover_image);
           if (fs.existsSync(coverPath)) {
             fs.unlinkSync(coverPath);
           }
@@ -590,7 +614,7 @@ const shareTrip = (req, res) => {
     }
 
     // Find user by email
-    const userToShareWith = getUserById(db.prepare('SELECT id FROM users WHERE email = ?').get(email)?.id);
+    const userToShareWith = getUserById(findUserByEmail(email)?.id);
     if (!userToShareWith) {
       return res.status(404).json({ message: 'User not found' });
     }
@@ -626,27 +650,35 @@ const shareTrip = (req, res) => {
       message = `Trip shared with ${userToShareWith.name}`;
     }
 
+    // Tell the members who have the trip open
+    if (existingMember) {
+      emitToTrip(tripId, 'member:roleChanged', { userId: userToShareWith.id, role });
+    } else {
+      emitToTrip(tripId, 'member:added', {
+        id: userToShareWith.id,
+        name: userToShareWith.name,
+        email: userToShareWith.email,
+        profile_image: userToShareWith.profile_image,
+        role,
+        end_date: null,
+      });
+    }
+
     // Send invitation email if user allows emails
     if (userToShareWith.receiveEmails) {
       const emailData = {
         userName: userToShareWith.name,
         userEmail: userToShareWith.email,
         ownerName: owner.name,
-        ownerAvatar: owner.profile_image ? `${process.env.FRONTEND_URL}${owner.profile_image}` : 'https://example.com/default-avatar.png', // Replace with actual default
+        // null = the template shows no picture (never a broken image)
+        ownerAvatar: owner.profile_image ? `${process.env.FRONTEND_URL}${owner.profile_image}` : null,
         tripName: trip.name,
         tripDestination: trip.location || 'Unknown Destination',
-        tripImage: trip.cover_image ? `${process.env.FRONTEND_URL}${trip.cover_image}` : 'https://example.com/default-trip.png', // Replace with actual default
-        tripStartDate: new Date(trip.start_date).toLocaleDateString(),
-        tripEndDate: new Date(trip.end_date).toLocaleDateString(),
+        tripStartDate: formatEmailDate(trip.start_date),
+        tripEndDate: formatEmailDate(trip.end_date),
         accessLevel: role.charAt(0).toUpperCase() + role.slice(1),
         accessDescription: role === 'editor' ? 'Can edit trip details' : 'Can only view trip details',
-        tripLink: `${process.env.FRONTEND_URL}/trips/${tripId}`,
-        privacyLink: `${process.env.FRONTEND_URL}/privacy`,
-        termsLink: `${process.env.FRONTEND_URL}/terms`,
-        unsubscribeLink: `${process.env.FRONTEND_URL}/unsubscribe`,
-        facebookLink: 'https://facebook.com',
-        twitterLink: 'https://twitter.com',
-        instagramLink: 'https://instagram.com'
+        tripLink: `${process.env.FRONTEND_URL}/trips/${tripId}`
       };
 
       sendEmail(
@@ -660,6 +692,100 @@ const shareTrip = (req, res) => {
     return res.status(200).json({ message });
   } catch (error) {
     console.error('Share trip error:', error);
+    return res.status(500).json({ message: 'Server error' });
+  }
+};
+
+/**
+ * Take a (non-owner) member out of a trip: membership, their place in item
+ * participant lists, their live connection. Used when the owner removes
+ * someone and when someone leaves by themselves.
+ */
+const detachMember = (tripId, userId) => {
+  db.prepare('DELETE FROM trip_members WHERE trip_id = ? AND user_id = ?')
+    .run(tripId, userId);
+
+  // Drop them from this trip's item participant lists so items don't stay
+  // pinned to someone who left
+  db.prepare(`
+    DELETE FROM item_participants
+    WHERE user_id = ? AND (
+      (item_type = 'activity' AND item_id IN (SELECT id FROM activities WHERE trip_id = ?)) OR
+      (item_type = 'lodging' AND item_id IN (SELECT id FROM lodging WHERE trip_id = ?)) OR
+      (item_type = 'transportation' AND item_id IN (SELECT id FROM transportation WHERE trip_id = ?))
+    )
+  `).run(userId, tripId, tripId, tripId);
+
+  // Stop their open tabs from receiving this trip's live events
+  removeUserFromTrip(tripId, userId);
+  emitToTrip(tripId, 'member:removed', Number(userId));
+};
+
+/**
+ * Leave a trip yourself (any member except the owner, who has to hand the
+ * trip over or delete it instead).
+ */
+const leaveTrip = (req, res) => {
+  try {
+    const { tripId } = req.params;
+    const userId = req.user.id;
+
+    const member = db.prepare('SELECT role FROM trip_members WHERE trip_id = ? AND user_id = ?')
+      .get(tripId, userId);
+    if (!member) {
+      return res.status(404).json({ message: 'You are not a member of this trip' });
+    }
+    if (member.role === 'owner') {
+      return res.status(400).json({
+        message: 'The owner cannot leave a trip. Make someone else the owner first, or delete the trip.'
+      });
+    }
+
+    detachMember(tripId, userId);
+    return res.status(200).json({ message: 'You left the trip' });
+  } catch (error) {
+    console.error('Leave trip error:', error);
+    return res.status(500).json({ message: 'Server error' });
+  }
+};
+
+/**
+ * Hand a trip over to another member (owner only). The previous owner stays
+ * on the trip as an editor.
+ */
+const transferOwnership = (req, res) => {
+  try {
+    const { tripId } = req.params;
+    const currentOwnerId = req.user.id;
+    const newOwnerId = parseInt(req.body.user_id, 10);
+
+    if (Number.isNaN(newOwnerId)) {
+      return res.status(400).json({ message: 'user_id is required' });
+    }
+    if (newOwnerId === currentOwnerId) {
+      return res.status(400).json({ message: 'You already own this trip' });
+    }
+    const target = db.prepare('SELECT role FROM trip_members WHERE trip_id = ? AND user_id = ?')
+      .get(tripId, newOwnerId);
+    if (!target) {
+      return res.status(404).json({ message: 'The new owner must already be a member of the trip' });
+    }
+
+    // Both places that record ownership change together or not at all
+    db.transaction(() => {
+      db.prepare('UPDATE trips SET owner_id = ? WHERE id = ?').run(newOwnerId, tripId);
+      db.prepare("UPDATE trip_members SET role = 'editor' WHERE trip_id = ? AND user_id = ?")
+        .run(tripId, currentOwnerId);
+      db.prepare("UPDATE trip_members SET role = 'owner' WHERE trip_id = ? AND user_id = ?")
+        .run(tripId, newOwnerId);
+    })();
+
+    emitToTrip(tripId, 'member:roleChanged', { userId: currentOwnerId, role: 'editor' });
+    emitToTrip(tripId, 'member:roleChanged', { userId: newOwnerId, role: 'owner' });
+
+    return res.status(200).json({ message: 'Ownership transferred' });
+  } catch (error) {
+    console.error('Transfer ownership error:', error);
     return res.status(500).json({ message: 'Server error' });
   }
 };
@@ -689,20 +815,7 @@ const removeTripMember = (req, res) => {
       return res.status(403).json({ message: 'Cannot remove the owner of the trip' });
     }
 
-    // Remove member
-    db.prepare('DELETE FROM trip_members WHERE trip_id = ? AND user_id = ?')
-      .run(tripId, userId);
-
-    // Drop them from this trip's item participant lists so items don't stay
-    // pinned to someone who left
-    db.prepare(`
-      DELETE FROM item_participants
-      WHERE user_id = ? AND (
-        (item_type = 'activity' AND item_id IN (SELECT id FROM activities WHERE trip_id = ?)) OR
-        (item_type = 'lodging' AND item_id IN (SELECT id FROM lodging WHERE trip_id = ?)) OR
-        (item_type = 'transportation' AND item_id IN (SELECT id FROM transportation WHERE trip_id = ?))
-      )
-    `).run(userId, tripId, tripId, tripId);
+    detachMember(tripId, userId);
 
     return res.status(200).json({
       message: 'User removed from trip'
@@ -748,6 +861,8 @@ const updateMemberRole = (req, res) => {
     // Update role
     db.prepare('UPDATE trip_members SET role = ? WHERE trip_id = ? AND user_id = ?')
       .run(role, tripId, userId);
+
+    emitToTrip(tripId, 'member:roleChanged', { userId: Number(userId), role });
 
     return res.status(200).json({
       message: `Member role updated to ${role}`
@@ -896,30 +1011,37 @@ const getTripByPublicToken = (req, res) => {
       WHERE tm.trip_id = ?
     `).all(trip.id);
 
-    // Get transportation (without confirmation codes)
+    // What a public link shows: the itinerary. Left out on purpose —
+    // confirmation codes, documents, and the free-text notes, which is where
+    // door codes, wifi passwords and booking references end up. The
+    // "hidden from the map" switches travel along so those places stay hidden.
+
+    // Get transportation (without confirmation codes or notes)
     const transportation = db.prepare(`
       SELECT id, trip_id, type, company, from_location, to_location, 
              departure_date, departure_time, departure_time_exact,
              arrival_date, arrival_time, arrival_time_exact,
-             notes, banner_image
+             from_latitude, from_longitude, to_latitude, to_longitude,
+             from_location_disabled, to_location_disabled,
+             banner_image
       FROM transportation
       WHERE trip_id = ?
       ORDER BY departure_date, COALESCE(NULLIF(departure_time_exact, ''), departure_time)
     `).all(trip.id);
 
-    // Get lodging (without confirmation codes)
+    // Get lodging (without confirmation codes or notes)
     const lodging = db.prepare(`
       SELECT id, trip_id, name, address, check_in, check_out, 
-             notes, banner_image
+             banner_image
       FROM lodging
       WHERE trip_id = ?
       ORDER BY check_in
     `).all(trip.id);
 
-    // Get activities (without confirmation codes)
+    // Get activities (without confirmation codes or notes)
     const activities = db.prepare(`
       SELECT id, trip_id, name, date, time, time_exact, location, 
-             notes, banner_image
+             banner_image
       FROM activities
       WHERE trip_id = ?
       ORDER BY date, COALESCE(NULLIF(time_exact, ''), time)
@@ -976,6 +1098,8 @@ module.exports = {
   deleteTrip,
   shareTrip,
   removeTripMember,
+  leaveTrip,
+  transferOwnership,
   updateMemberRole,
   updateMyEndDate,
   generatePublicShareToken,

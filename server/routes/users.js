@@ -2,10 +2,12 @@
 const express = require('express');
 const { body, validationResult } = require('express-validator'); // Import validationResult here
 const { db } = require('../db/database');
+const { resolveUpload } = require('../utils/uploadPaths');
 const { authenticate } = require('../middleware/auth');
 const upload = require('../utils/fileUpload');
 const bcrypt = require('bcrypt');
 const { signSessionToken } = require('../controllers/authController');
+const { disconnectUser } = require('../utils/socketService');
 const fs = require('fs');
 const path = require('path');
 
@@ -39,7 +41,7 @@ router.get('/profile', (req, res) => {
 // Update user profile
 router.put(
   '/profile',
-  upload.single('profile_image'),
+  upload.image('profile_image'),
   [ // Keep validations here
     body('name').not().isEmpty().withMessage('Name is required'),
     body('receiveEmails').optional().isBoolean().withMessage('Email preference must be true or false')
@@ -73,7 +75,7 @@ router.put(
         // Delete old image if exists
         if (user.profile_image) {
           try {
-              const oldImagePath = path.join(__dirname, '..', user.profile_image);
+              const oldImagePath = resolveUpload(user.profile_image);
               if (fs.existsSync(oldImagePath)) {
                 fs.unlinkSync(oldImagePath);
               }
@@ -85,7 +87,7 @@ router.put(
       } else if (req.body.remove_profile_image === 'true') {
          if (user.profile_image) {
             try {
-                const oldImagePath = path.join(__dirname, '..', user.profile_image);
+                const oldImagePath = resolveUpload(user.profile_image);
                 if (fs.existsSync(oldImagePath)) {
                     fs.unlinkSync(oldImagePath);
                 }
@@ -130,8 +132,8 @@ router.put(
 router.put(
   '/password',
   [ // Keep validations here
-    body('current_password').not().isEmpty().withMessage('Current password is required'),
-    body('new_password').isLength({ min: 6 }).withMessage('New password must be at least 6 characters')
+    body('current_password').isString().notEmpty().withMessage('Current password is required'),
+    body('new_password').isString().isLength({ min: 6 }).withMessage('New password must be at least 6 characters')
   ],
   async (req, res) => {
      // Input validation - Moved inside the handler
@@ -181,36 +183,16 @@ router.put(
   }
 );
 
-// Search users (for sharing trips)
-router.get('/search', (req, res) => {
-  try {
-    const { query } = req.query;
-
-    if (!query || query.length < 3) {
-      return res.status(400).json({ message: 'Search query must be at least 3 characters' });
-    }
-
-    // Search users by name or email
-    const users = db.prepare(`
-      SELECT id, name, email, profile_image
-      FROM users
-      WHERE (name LIKE ? OR email LIKE ?)
-      AND id != ?
-      LIMIT 10
-    `).all(`%${query}%`, `%${query}%`, req.user.id);
-
-    return res.status(200).json({ users });
-  } catch (error) {
-    console.error('Search users error:', error);
-    return res.status(500).json({ message: 'Server error' });
-  }
-});
+// NOTE: there is deliberately no user search endpoint. Sharing a trip takes
+// an exact email address (POST /trips/:tripId/share); a substring search over
+// names and emails let any account enumerate every user's address.
 
 // Delete Account
 router.delete(
   '/account',
    [ // Keep validation here
-    body('password').not().isEmpty().withMessage('Password is required for account deletion')
+    // isString: a non-string body value would reach bcrypt and throw
+    body('password').isString().notEmpty().withMessage('Password is required for account deletion')
   ],
   async (req, res) => {
      // Input validation - Moved inside the handler
@@ -259,7 +241,7 @@ router.delete(
 
           tripDocuments.forEach(doc => {
               try {
-                const filePath = path.join(__dirname, '..', doc.file_path);
+                const filePath = resolveUpload(doc.file_path);
                 if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
               } catch(err){ console.error(`Error deleting file: ${doc.file_path}`, err); }
           });
@@ -272,7 +254,7 @@ router.delete(
           [...transportBanners, ...lodgingBanners, ...activityBanners].forEach(item => {
               if (item.banner_image) { // Check if banner_image is not null
                   try {
-                    const bannerPath = path.join(__dirname, '..', item.banner_image);
+                    const bannerPath = resolveUpload(item.banner_image);
                     if (fs.existsSync(bannerPath)) fs.unlinkSync(bannerPath);
                   } catch(err){ console.error(`Error deleting banner: ${item.banner_image}`, err); }
               }
@@ -282,7 +264,7 @@ router.delete(
           const currentTrip = db.prepare('SELECT cover_image FROM trips WHERE id = ?').get(trip.id);
            if (currentTrip && currentTrip.cover_image && !currentTrip.cover_image.includes('default')) {
               try {
-                const coverPath = path.join(__dirname, '..', currentTrip.cover_image);
+                const coverPath = resolveUpload(currentTrip.cover_image);
                 if (fs.existsSync(coverPath)) fs.unlinkSync(coverPath);
               } catch(err){ console.error(`Error deleting cover image: ${currentTrip.cover_image}`, err); }
           }
@@ -294,11 +276,38 @@ router.delete(
         // Delete owned trips (will cascade delete related entities like transport, lodging, activities, checklist items, budget expenses)
         db.prepare('DELETE FROM trips WHERE owner_id = ?').run(userId);
 
+        // Everything still pointing at this user now lives in OTHER people's
+        // trips. Several of those tables reference users with ON DELETE
+        // CASCADE on an authorship column (created_by / updated_by), so
+        // deleting the user row as-is would silently take shared content
+        // with it: every checklist item they last ticked, the shared
+        // checklists and brainstorm ideas they added. Detach it first.
+        //
+        // Their personal checklists are theirs alone and go with them.
+        db.prepare('DELETE FROM checklists WHERE created_by = ? AND is_personal = 1').run(userId);
+        // Shared content is handed to the owner of the trip it belongs to
+        // (never this user: their own trips were deleted just above).
+        for (const table of ['checklists', 'brainstorm_items', 'brainstorm_groups']) {
+          db.prepare(`
+            UPDATE ${table}
+            SET created_by = (SELECT owner_id FROM trips WHERE trips.id = ${table}.trip_id)
+            WHERE created_by = ?
+          `).run(userId);
+        }
+        // "Last updated by" is only a display hint — clear it
+        db.prepare('UPDATE checklist_items SET updated_by = NULL WHERE updated_by = ?').run(userId);
+        //
+        // Money is different and intentionally left to the schema: the
+        // expenses they paid become untracked (paid_by -> NULL) and they drop
+        // out of every split and recorded payment, so the remaining members'
+        // balances are recomputed without them. A deleted account can neither
+        // owe nor be owed.
+
         // Delete all documents uploaded BY this user that might still exist (e.g., on trips they didn't own but uploaded docs for)
         const remainingDocs = db.prepare('SELECT id, file_path FROM documents WHERE uploaded_by = ?').all(userId);
         remainingDocs.forEach(doc => {
            try {
-                const filePath = path.join(__dirname, '..', doc.file_path);
+                const filePath = resolveUpload(doc.file_path);
                 if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
               } catch(err){ console.error(`Error deleting remaining file: ${doc.file_path}`, err); }
         });
@@ -307,7 +316,7 @@ router.delete(
         // Delete profile image if it exists
         if (user.profile_image) {
           try {
-            const imagePath = path.join(__dirname, '..', user.profile_image);
+            const imagePath = resolveUpload(user.profile_image);
             if (fs.existsSync(imagePath)) {
               fs.unlinkSync(imagePath);
             }
@@ -321,6 +330,9 @@ router.delete(
 
         // Commit transaction
         db.prepare('COMMIT').run();
+
+        // Drop any live connection the deleted account still holds
+        disconnectUser(userId);
 
         return res.status(200).json({ message: 'Account deleted successfully' });
       } catch (error) {

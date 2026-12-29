@@ -82,15 +82,27 @@ function initializeSocket(httpServer) {
     /**
      * Guard for client-relayed events.
      *
-     * These handlers re-broadcast whatever the client sends to `trip:<data.tripId>`.
-     * Without a check, any authenticated socket — including a public share guest —
-     * could push forged events (member removals, checklist toggles, expenses) into
-     * any other trip's room. A socket may only relay into a room it actually joined.
+     * Only the brainstorm board relays through the client (its REST handlers
+     * do not broadcast); every other trip event is emitted by the server from
+     * the controller that performed the write, so there is nothing to forge.
+     *
+     * A relay is accepted only from a socket that
+     *  - is a signed-in member (public share guests are read-only),
+     *  - actually joined that trip's room, and
+     *  - holds an editing role on the trip RIGHT NOW. The role is read from
+     *    the database on every relay rather than remembered from join time,
+     *    so a viewer cannot push fake edits into other members' boards and a
+     *    removed or downgraded member loses the ability immediately.
      */
+    const relayRoleStmt = db.prepare(
+        'SELECT role FROM trip_members WHERE trip_id = ? AND user_id = ?'
+    );
     const canRelay = (socket, data) => {
-        if (!data || !data.tripId) return false;
-        if (socket.isPublic) return false; // public viewers are read-only
-        return socket.rooms.has(`trip:${data.tripId}`);
+        if (!data || typeof data.tripId !== 'string') return false;
+        if (socket.isPublic) return false;
+        if (!socket.rooms.has(`trip:${data.tripId}`)) return false;
+        const member = relayRoleStmt.get(data.tripId, socket.userId);
+        return !!member && (member.role === 'owner' || member.role === 'editor');
     };
 
     /**
@@ -149,7 +161,13 @@ function initializeSocket(httpServer) {
                 socket.rooms.forEach(room => {
                     if (room.startsWith('trip:') && room !== roomName) {
                         socket.leave(room);
-                        removeFromTripRoom(room.replace('trip:', ''), socket.userId);
+                        // Still there through another tab or device?
+                        if (userHasOtherSocketInRoom(room, socket)) return;
+                        removeFromTripRoom(room.slice('trip:'.length), socket.userId);
+                        socket.to(room).emit('user:left', {
+                            userId: socket.userId,
+                            userName: socket.userName
+                        });
                     }
                 });
 
@@ -204,7 +222,9 @@ function initializeSocket(httpServer) {
                 return;
             }
             const roomName = `trip:${tripId}`;
+            if (!socket.rooms.has(roomName)) return;
             socket.leave(roomName);
+            if (userHasOtherSocketInRoom(roomName, socket)) return;
             removeFromTripRoom(tripId, socket.userId);
 
             socket.to(roomName).emit('user:left', {
@@ -264,153 +284,28 @@ function initializeSocket(httpServer) {
             relayToTrip(socket, data.tripId, 'brainstormGroup:deleted', data.groupId, { includePublic: true });
         });
 
-        // Trip data events (activities, lodging, transport)
-        socket.on('activity:create', (data) => {
-            if (!canRelay(socket, data)) return;
-            socket.to(`trip:${data.tripId}`).emit('activity:created', data.activity);
-        });
+        // NOTE: there are deliberately no relay handlers for activities,
+        // lodging, transport, budgets, expenses, checklists or members.
+        // Those events are emitted by the server itself (emitToTrip in the
+        // controllers) after the write succeeded.
 
-        socket.on('activity:update', (data) => {
-            if (!canRelay(socket, data)) return;
-            socket.to(`trip:${data.tripId}`).emit('activity:updated', data.activity);
-        });
-
-        socket.on('activity:delete', (data) => {
-            if (!canRelay(socket, data)) return;
-            socket.to(`trip:${data.tripId}`).emit('activity:deleted', data.activityId);
-        });
-
-        socket.on('lodging:create', (data) => {
-            if (!canRelay(socket, data)) return;
-            socket.to(`trip:${data.tripId}`).emit('lodging:created', data.lodging);
-        });
-
-        socket.on('lodging:update', (data) => {
-            if (!canRelay(socket, data)) return;
-            socket.to(`trip:${data.tripId}`).emit('lodging:updated', data.lodging);
-        });
-
-        socket.on('lodging:delete', (data) => {
-            if (!canRelay(socket, data)) return;
-            socket.to(`trip:${data.tripId}`).emit('lodging:deleted', data.lodgingId);
-        });
-
-        socket.on('transport:create', (data) => {
-            if (!canRelay(socket, data)) return;
-            socket.to(`trip:${data.tripId}`).emit('transport:created', data.transport);
-        });
-
-        socket.on('transport:update', (data) => {
-            if (!canRelay(socket, data)) return;
-            socket.to(`trip:${data.tripId}`).emit('transport:updated', data.transport);
-        });
-
-        socket.on('transport:delete', (data) => {
-            if (!canRelay(socket, data)) return;
-            socket.to(`trip:${data.tripId}`).emit('transport:deleted', data.transportId);
-        });
-
-        // Trip info update
-        socket.on('trip:update', (data) => {
-            if (!canRelay(socket, data)) return;
-            socket.to(`trip:${data.tripId}`).emit('trip:updated', data.trip);
-        });
-
-        // Budget events
-        socket.on('budget:update', (data) => {
-            if (!canRelay(socket, data)) return;
-            socket.to(`trip:${data.tripId}`).emit('budget:updated', data.budget);
-        });
-
-        socket.on('expense:create', (data) => {
-            if (!canRelay(socket, data)) return;
-            socket.to(`trip:${data.tripId}`).emit('expense:created', data.expense);
-        });
-
-        socket.on('expense:update', (data) => {
-            if (!canRelay(socket, data)) return;
-            socket.to(`trip:${data.tripId}`).emit('expense:updated', data.expense);
-        });
-
-        socket.on('expense:delete', (data) => {
-            if (!canRelay(socket, data)) return;
-            socket.to(`trip:${data.tripId}`).emit('expense:deleted', data.expenseId);
-        });
-
-        // Checklist events
-        socket.on('checklist:create', (data) => {
-            if (!canRelay(socket, data)) return;
-            socket.to(`trip:${data.tripId}`).emit('checklist:created', data.checklist);
-        });
-
-        socket.on('checklist:update', (data) => {
-            if (!canRelay(socket, data)) return;
-            socket.to(`trip:${data.tripId}`).emit('checklist:updated', data.checklist);
-        });
-
-        socket.on('checklist:delete', (data) => {
-            if (!canRelay(socket, data)) return;
-            socket.to(`trip:${data.tripId}`).emit('checklist:deleted', data.checklistId);
-        });
-
-        socket.on('checklistItem:toggle', (data) => {
-            if (!canRelay(socket, data)) return;
-            socket.to(`trip:${data.tripId}`).emit('checklistItem:toggled', {
-                checklistId: data.checklistId,
-                itemId: data.itemId,
-                checked: data.checked
-            });
-        });
-
-        socket.on('checklistItem:create', (data) => {
-            if (!canRelay(socket, data)) return;
-            socket.to(`trip:${data.tripId}`).emit('checklistItem:created', {
-                checklistId: data.checklistId,
-                item: data.item
-            });
-        });
-
-        socket.on('checklistItem:delete', (data) => {
-            if (!canRelay(socket, data)) return;
-            socket.to(`trip:${data.tripId}`).emit('checklistItem:deleted', {
-                checklistId: data.checklistId,
-                itemId: data.itemId
-            });
-        });
-
-        // Member events
-        socket.on('member:add', (data) => {
-            if (!canRelay(socket, data)) return;
-            socket.to(`trip:${data.tripId}`).emit('member:added', data.member);
-        });
-
-        socket.on('member:remove', (data) => {
-            if (!canRelay(socket, data)) return;
-            socket.to(`trip:${data.tripId}`).emit('member:removed', data.userId);
-        });
-
-        socket.on('member:roleChange', (data) => {
-            if (!canRelay(socket, data)) return;
-            socket.to(`trip:${data.tripId}`).emit('member:roleChanged', {
-                userId: data.userId,
-                role: data.role
-            });
-        });
-
-        // Handle disconnect
-        socket.on('disconnect', () => {
+        // Presence cleanup. This must hang off `disconnecting`: by the time
+        // `disconnect` fires socket.io has already emptied socket.rooms, so
+        // the loop below would never run and everyone who closed a tab would
+        // stay listed as online.
+        socket.on('disconnecting', () => {
             if (socket.isPublic) return; // guests are untracked, no presence to clean up
-            // Remove from all trip rooms
             socket.rooms.forEach(room => {
-                if (room.startsWith('trip:')) {
-                    const tripId = room.replace('trip:', '');
-                    removeFromTripRoom(tripId, socket.userId);
+                if (!room.startsWith('trip:') || room.endsWith(':public')) return;
+                const tripId = room.slice('trip:'.length);
+                // Same user still present through another tab or device?
+                if (userHasOtherSocketInRoom(room, socket)) return;
 
-                    socket.to(room).emit('user:left', {
-                        userId: socket.userId,
-                        userName: socket.userName
-                    });
-                }
+                removeFromTripRoom(tripId, socket.userId);
+                socket.to(room).emit('user:left', {
+                    userId: socket.userId,
+                    userName: socket.userName
+                });
             });
         });
     });
@@ -420,6 +315,19 @@ function initializeSocket(httpServer) {
 }
 
 // Helper functions for room tracking
+
+/** Whether another live socket of the same user is in the room. */
+function userHasOtherSocketInRoom(roomName, socket) {
+    const room = io?.sockets.adapter.rooms.get(roomName);
+    if (!room) return false;
+    for (const socketId of room) {
+        if (socketId === socket.id) continue;
+        const other = io.sockets.sockets.get(socketId);
+        if (other && other.userId === socket.userId) return true;
+    }
+    return false;
+}
+
 function addToTripRoom(tripId, user) {
     if (!tripRooms.has(tripId)) {
         tripRooms.set(tripId, new Map());
@@ -475,8 +383,45 @@ function emitToTrip(tripId, event, data, excludeUserId = null) {
     }
 }
 
+/**
+ * Take a user out of a trip's live room — called when their membership is
+ * revoked. Without this they would keep receiving every event of the trip
+ * (confirmation codes, expenses, ...) until they happened to disconnect.
+ */
+function removeUserFromTrip(tripId, userId) {
+    if (!io) return;
+    const uid = Number(userId);
+    const roomName = `trip:${tripId}`;
+    const room = io.sockets.adapter.rooms.get(roomName);
+    if (room) {
+        for (const socketId of [...room]) {
+            const socket = io.sockets.sockets.get(socketId);
+            if (socket && socket.userId === uid) {
+                socket.leave(roomName);
+                socket.emit('trip:access-revoked', { tripId });
+            }
+        }
+    }
+    if (tripRooms.get(tripId)?.has(uid)) {
+        const { userName } = tripRooms.get(tripId).get(uid);
+        removeFromTripRoom(tripId, uid);
+        io.to(roomName).emit('user:left', { userId: uid, userName });
+    }
+}
+
+/** Close every live connection of a user (account deleted). */
+function disconnectUser(userId) {
+    if (!io) return;
+    const uid = Number(userId);
+    for (const socket of io.sockets.sockets.values()) {
+        if (socket.userId === uid) socket.disconnect(true);
+    }
+}
+
 module.exports = {
     initializeSocket,
     getIO,
-    emitToTrip
+    emitToTrip,
+    removeUserFromTrip,
+    disconnectUser
 };

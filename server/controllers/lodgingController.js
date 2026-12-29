@@ -1,11 +1,14 @@
 // server/controllers/lodgingController.js
 const { db } = require('../db/database');
+const { resolveUpload } = require('../utils/uploadPaths');
 const { authorizeTrip } = require('../utils/tripAuth');
 const {
-  attachParticipants, applyParticipantsFromRequest, getParticipantIds, deleteParticipants
+  attachParticipants, applyParticipantsFromRequest, checkParticipantsFromRequest,
+  getParticipantIds, deleteParticipants
 } = require('../utils/itemParticipants');
 const { validationResult } = require('express-validator');
 const { queueNotificationsForTripMembers } = require('../utils/emailQueueService');
+const { formatEmailDate } = require('../utils/emailService');
 const { emitToTrip } = require('../utils/socketService');
 const path = require('path'); // Import path
 const fs = require('fs'); // Import fs
@@ -106,6 +109,14 @@ const createLodging = (req, res) => {
       return res.status(404).json({ message: 'Trip not found' });
     }
 
+    // A stay cannot end before it starts ('YYYY-MM-DD' compares as text)
+    if (check_in && check_out && String(check_out).slice(0, 10) < String(check_in).slice(0, 10)) {
+      return res.status(400).json({ message: 'Check-out cannot be before check-in' });
+    }
+
+    // Reject a bad participant list before anything is written
+    if (!checkParticipantsFromRequest(res, tripId, req.body.participant_ids)) return;
+
     // Handle banner image if uploaded
     let bannerImage = null;
     if (req.file) {
@@ -135,8 +146,8 @@ const createLodging = (req, res) => {
     const updateData = {
       lodgingName: name,
       lodgingAddress: address || 'N/A',
-      lodgingCheckIn: new Date(check_in).toLocaleDateString(),
-      lodgingCheckOut: new Date(check_out).toLocaleDateString(),
+      lodgingCheckIn: formatEmailDate(check_in),
+      lodgingCheckOut: formatEmailDate(check_out),
       lodgingCode: confirmation_code || '',
       lodgingImage: bannerImage ? `${process.env.FRONTEND_URL}${bannerImage}` : null
     };
@@ -190,6 +201,14 @@ const updateLodging = (req, res) => {
     // resolves the trip from a client-supplied id, which must not be trusted here.
     if (!authorizeTrip(res, lodging.trip_id, req.user.id, 'edit')) return;
 
+    // A stay cannot end before it starts ('YYYY-MM-DD' compares as text)
+    if (check_in && check_out && String(check_out).slice(0, 10) < String(check_in).slice(0, 10)) {
+      return res.status(400).json({ message: 'Check-out cannot be before check-in' });
+    }
+
+    // Reject a bad participant list before anything is written
+    if (!checkParticipantsFromRequest(res, lodging.trip_id, req.body.participant_ids)) return;
+
     // Handle banner image if uploaded
     let bannerImage = lodging.banner_image;
 
@@ -200,7 +219,7 @@ const updateLodging = (req, res) => {
       // Try to delete the old image file if it exists
       if (lodging.banner_image) {
         try {
-          const oldImagePath = path.join(__dirname, '..', lodging.banner_image);
+          const oldImagePath = resolveUpload(lodging.banner_image);
           if (fs.existsSync(oldImagePath)) {
             fs.unlinkSync(oldImagePath);
           }
@@ -212,7 +231,7 @@ const updateLodging = (req, res) => {
       // Handle explicit request to remove the banner
       if (lodging.banner_image) {
         try {
-          const oldImagePath = path.join(__dirname, '..', lodging.banner_image);
+          const oldImagePath = resolveUpload(lodging.banner_image);
           if (fs.existsSync(oldImagePath)) {
             fs.unlinkSync(oldImagePath);
           }
@@ -285,7 +304,7 @@ const deleteLodging = (req, res) => {
       // Delete banner image if exists
       if (lodging.banner_image) {
         try { // Add try-catch for file deletion
-          const imagePath = path.join(__dirname, '..', lodging.banner_image);
+          const imagePath = resolveUpload(lodging.banner_image);
           if (fs.existsSync(imagePath)) {
             fs.unlinkSync(imagePath);
           }
@@ -317,7 +336,7 @@ const deleteLodging = (req, res) => {
       db.prepare('COMMIT').run();
 
       // Broadcast to other users viewing this trip
-      emitToTrip(lodging.trip_id, 'lodging:deleted', lodgingId);
+      emitToTrip(lodging.trip_id, 'lodging:deleted', Number(lodgingId));
 
       return res.status(200).json({
         message: 'Lodging deleted successfully'

@@ -3,8 +3,10 @@ const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
 
+const { UPLOADS_ROOT } = require('./uploadPaths');
+
 // Ensure uploads directory exists
-const uploadsDir = path.join(__dirname, '..', 'uploads');
+const uploadsDir = UPLOADS_ROOT;
 if (!fs.existsSync(uploadsDir)) {
   fs.mkdirSync(uploadsDir, { recursive: true });
 }
@@ -100,8 +102,31 @@ const DOCUMENT_EXTENSIONS = ['.pdf', '.doc', '.docx', '.txt', ...IMAGE_EXTENSION
 const isAllowedExtension = (filename, allowed) =>
   allowed.includes(path.extname(filename).toLowerCase());
 
+/**
+ * Undo the mis-decoding of non-ASCII file names.
+ *
+ * Browsers send the file name as UTF-8 bytes; the multipart parser reads
+ * header parameters as latin1, so "Réservation hôtel.pdf" arrived as
+ * "RÃ©servation hÃ´tel.pdf" (and Japanese names as pure noise). Re-read the
+ * bytes as UTF-8 — but only when that is unambiguous: every character must be
+ * a single byte, and the bytes must form valid UTF-8. A name that really was
+ * sent as latin1 ("é" as one byte) does not decode and is left alone.
+ */
+const fixUploadedName = (name) => {
+  if (typeof name !== 'string' || !/[\u0080-\u00ff]/.test(name) || /[^\u0000-\u00ff]/.test(name)) {
+    return name;
+  }
+  const decoded = Buffer.from(name, 'latin1').toString('utf8');
+  return decoded.includes('\ufffd') ? name : decoded;
+};
+
 const fileFilter = (req, file, cb) => {
-  const isImageField = ['profile_image', 'cover_image', 'banner_image'].includes(file.fieldname);
+  // First thing, so the extension check and everything stored later see the
+  // real name
+  file.originalname = fixUploadedName(file.originalname);
+
+  // 'image' is the brainstorm board's picture field
+  const isImageField = ['profile_image', 'cover_image', 'banner_image', 'image'].includes(file.fieldname);
   const isDocumentField = file.fieldname === 'document' || req.originalUrl.includes('/documents');
 
   const allowed = isImageField
@@ -125,5 +150,40 @@ const upload = multer({
     fileSize: 50 * 1024 * 1024, // 50MB file size limit
   }
 });
+
+// Pictures (covers, banners, avatars, board images) get a much lower ceiling
+// than documents. They are not counted against the document quota, so without
+// a cap of their own any account could park 50 MB per request on the disk.
+const IMAGE_MAX_MB = parseInt(process.env.UPLOAD_IMAGE_MAX_MB) || 15;
+const imageUpload = multer({
+  storage: storage,
+  fileFilter: fileFilter,
+  limits: {
+    fileSize: IMAGE_MAX_MB * 1024 * 1024,
+  }
+});
+
+/**
+ * Middleware for a single picture field. A wrong type or an oversized file
+ * is answered with a 400 and a message the client can show, instead of
+ * falling through to the generic 500 handler.
+ */
+upload.image = (fieldName) => (req, res, next) => {
+  imageUpload.single(fieldName)(req, res, (err) => {
+    if (!err) return next();
+    if (err instanceof multer.MulterError) {
+      const message = err.code === 'LIMIT_FILE_SIZE'
+        ? `Image is too large. Maximum size allowed is ${IMAGE_MAX_MB}MB.`
+        : 'Image upload error.';
+      return res.status(400).json({ message, code: err.code });
+    }
+    if (err.message && err.message.startsWith('Invalid file type')) {
+      return res.status(400).json({ message: err.message });
+    }
+    return next(err);
+  });
+};
+
+upload.fixUploadedName = fixUploadedName;
 
 module.exports = upload;

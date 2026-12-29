@@ -2,6 +2,7 @@
 const express = require('express');
 const { body } = require('express-validator');
 const {
+  getAuthConfig,
   register,
   login,
   getCurrentUser,
@@ -20,6 +21,10 @@ const {
 
 const router = express.Router();
 
+// Whether sign-up is open — static, public, and read by every visit to the
+// login page, so it sits in front of the rate limiter
+router.get('/config', getAuthConfig);
+
 // Broad limit across all auth endpoints; individual routes add tighter limits below
 router.use(authLimiter);
 
@@ -30,7 +35,7 @@ router.post(
   [
     body('name').not().isEmpty().withMessage('Name is required'),
     body('email').isEmail().withMessage('Please include a valid email'),
-    body('password').isLength({ min: 6 }).withMessage('Password must be at least 6 characters')
+    body('password').isString().isLength({ min: 6 }).withMessage('Password must be at least 6 characters')
   ],
   register
 );
@@ -41,7 +46,7 @@ router.post(
   loginLimiter,
   [
     body('email').isEmail().withMessage('Please include a valid email'),
-    body('password').exists().withMessage('Password is required')
+    body('password').isString().notEmpty().withMessage('Password is required')
   ],
   login
 );

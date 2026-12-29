@@ -13,7 +13,7 @@ const {
   updateDocument,
   getQuotaStatus
 } = require('../controllers/documentController');
-const { authenticate, requireEditAccess, checkTripAccess } = require('../middleware/auth');
+const { authenticate, checkTripAccess } = require('../middleware/auth');
 const upload = require('../utils/fileUpload');
 
 const router = express.Router();
@@ -109,10 +109,10 @@ router.get('/:documentId/view', viewDocument);
 // Get all documents for a specific reference
 router.get('/reference/:reference_type/:reference_id', getDocumentsByReference);
 
-// Delete a document
-router.delete('/:documentId', requireEditAccess, deleteDocument);
-
-// Update a document (e.g. link/unlink)
-router.put('/:documentId', requireEditAccess, updateDocument);
+// Delete / update a document. Trip membership is checked here; the controller
+// decides by the document itself: shared documents need an editing role,
+// a personal one belongs to its uploader whatever their role.
+router.delete('/:documentId', checkTripAccess(), deleteDocument);
+router.put('/:documentId', checkTripAccess(), updateDocument);
 
 module.exports = router;

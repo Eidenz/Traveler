@@ -36,14 +36,14 @@ router.get('/:itemId', getBrainstormItem);
 router.post(
     '/trip/:tripId',
     requireEditAccess,
-    upload.single('image'),
+    upload.image('image'),
     createBrainstormItem
 );
 
 // Update a brainstorm item
 router.put(
     '/:itemId',
-    upload.single('image'),
+    upload.image('image'),
     updateBrainstormItem
 );
 

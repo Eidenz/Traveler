@@ -1,5 +1,6 @@
 // server/controllers/documentController.js
 const { db } = require('../db/database');
+const { resolveUpload } = require('../utils/uploadPaths');
 const fs = require('fs');
 const path = require('path');
 // validationResult is no longer needed here for the main body validation
@@ -58,6 +59,15 @@ const checkDocumentPermission = (userId, reference_type, reference_id, requiredR
 };
 
 
+// Who may ADD a document. Shared documents change what the whole trip sees,
+// so they need an editing role. A personal document is visible to its owner
+// only — any member, viewers included, may keep their own tickets and
+// passport scans with the trip.
+const EDIT_ROLES = ['owner', 'editor'];
+const MEMBER_ROLES = ['owner', 'editor', 'viewer'];
+const isPersonalFlag = (value) => value === true || value === 'true' || value === '1' || value === 1;
+const rolesForAdding = (isPersonal) => (isPersonal ? MEMBER_ROLES : EDIT_ROLES);
+
 // Normalize a reference id for storage in the TEXT column.
 // JSON bodies deliver numeric ids as JS numbers, which SQLite would
 // otherwise stringify as '3.0' and break equality lookups.
@@ -112,7 +122,7 @@ const getUserTripDocumentBytes = (userId, tripId) => {
   let total = 0;
   for (const row of rows) {
     try {
-      total += fs.statSync(path.join(__dirname, '..', row.file_path)).size;
+      total += fs.statSync(resolveUpload(row.file_path)).size;
     } catch {
       // File missing on disk — nothing to count
     }
@@ -151,8 +161,8 @@ const uploadDocument = async (req, res) => { // Make async if needed later
       return res.status(400).json({ message: 'No file uploaded or file rejected.' });
     }
 
-    // *** Permission Check ***
-    if (!checkDocumentPermission(userId, reference_type, reference_id, ['owner', 'editor'])) {
+    // *** Permission Check *** (viewers may add personal documents only)
+    if (!checkDocumentPermission(userId, reference_type, reference_id, rolesForAdding(isPersonalFlag(is_personal)))) {
       // If permission denied, delete the uploaded file
       if (req.file && req.file.path) {
         fs.unlink(req.file.path, (unlinkErr) => {
@@ -265,8 +275,8 @@ const createLinkDocument = (req, res) => {
       return res.status(400).json({ message: 'Invalid reference type' });
     }
 
-    // *** Permission Check ***
-    if (!checkDocumentPermission(userId, reference_type, reference_id, ['owner', 'editor'])) {
+    // *** Permission Check *** (viewers may add personal documents only)
+    if (!checkDocumentPermission(userId, reference_type, reference_id, rolesForAdding(isPersonalFlag(is_personal)))) {
       return res.status(403).json({ message: 'Access Denied: You do not have permission to add documents for this item.' });
     }
 
@@ -351,18 +361,20 @@ const deleteDocument = (req, res) => {
     // *** Permission Check ***
     // The route middleware resolves the trip from the client-supplied tripId,
     // so authorization must be re-checked against this document's own trip.
-    if (!checkDocumentPermission(userId, document.reference_type, document.reference_id, ['owner', 'editor'])) {
+    // A personal document: its uploader only, whatever their role (a viewer
+    // can remove what they added). A shared one: anyone with an editing role.
+    if (document.is_personal) {
+      if (document.uploaded_by !== userId
+          || !checkDocumentPermission(userId, document.reference_type, document.reference_id, MEMBER_ROLES)) {
+        return res.status(403).json({ message: 'Access Denied: This is a personal document.' });
+      }
+    } else if (!checkDocumentPermission(userId, document.reference_type, document.reference_id, EDIT_ROLES)) {
       return res.status(403).json({ message: 'Access Denied: You do not have permission to delete this document.' });
-    }
-
-    // *** Personal Document Check - only the uploader can delete their own personal document ***
-    if (document.is_personal && document.uploaded_by !== userId) {
-      return res.status(403).json({ message: 'Access Denied: This is a personal document.' });
     }
 
     // Delete file from filesystem (link documents have no file on disk)
     if (document.file_type !== 'link' && document.file_path) {
-      const filePath = path.join(__dirname, '..', document.file_path);
+      const filePath = resolveUpload(document.file_path);
       try {
         if (fs.existsSync(filePath)) {
           fs.unlinkSync(filePath);
@@ -422,7 +434,7 @@ const downloadDocument = (req, res) => {
       return res.status(400).json({ message: 'This document is a link and has no file.', url: document.url });
     }
 
-    const filePath = path.join(__dirname, '..', document.file_path);
+    const filePath = resolveUpload(document.file_path);
     if (!fs.existsSync(filePath)) {
       console.error(`Document file not found for download: ${filePath}`);
       return res.status(404).json({ message: 'File not found on server.' });
@@ -467,7 +479,7 @@ const viewDocument = (req, res) => {
       return res.status(400).json({ message: 'This document is a link and has no file.', url: document.url });
     }
 
-    const filePath = path.join(__dirname, '..', document.file_path);
+    const filePath = resolveUpload(document.file_path);
     if (!fs.existsSync(filePath)) {
       console.error(`Document file not found for viewing: ${filePath}`);
       return res.status(404).json({ message: 'File not found on server.' });
@@ -557,35 +569,63 @@ const updateDocument = (req, res) => {
       return res.status(404).json({ message: 'Document not found' });
     }
 
-    // Check permission on current document
-    if (!checkDocumentPermission(userId, document.reference_type, document.reference_id, ['owner', 'editor'])) {
+    // A personal document belongs to its uploader alone: the other members
+    // can neither see it nor change it. Without this an editor could flip
+    // someone else's personal document to shared and then read it.
+    if (document.is_personal && document.uploaded_by !== userId) {
+      return res.status(403).json({ message: 'Access Denied: This is a personal document.' });
+    }
+
+    // Check permission on current document. Shared documents (and turning a
+    // personal one into a shared one) need an editing role; one's own
+    // personal document only needs trip membership.
+    const sharing = is_personal !== undefined && !isPersonalFlag(is_personal);
+    const requiredRoles = document.is_personal && !sharing ? MEMBER_ROLES : EDIT_ROLES;
+    if (!checkDocumentPermission(userId, document.reference_type, document.reference_id, requiredRoles)) {
       return res.status(403).json({ message: 'Access Denied: You do not have permission to edit this document.' });
     }
 
-    // If changing reference, validate new reference and check permission
-    if (reference_type && reference_id) {
-      // Validate Reference Type
+    // Only the uploader decides whether their document is shared or personal
+    // (anyone else marking a shared document personal would hide it from the
+    // whole trip).
+    if (is_personal !== undefined && document.uploaded_by !== userId) {
+      return res.status(403).json({ message: 'Only the uploader can change who sees this document.' });
+    }
+
+    // Re-linking. reference_type and reference_id are validated as a PAIR
+    // even when only one is sent: the missing half is taken from the stored
+    // row. Updating one half unchecked would let a caller point their
+    // document at any item of any trip (sequential ids).
+    const hasType = reference_type !== undefined && reference_type !== null && reference_type !== '';
+    const hasId = reference_id !== undefined && reference_id !== null && reference_id !== '';
+    let nextType = null;
+    let nextId = null;
+    if (hasType || hasId) {
+      nextType = hasType ? reference_type : document.reference_type;
+      nextId = hasId ? normalizeRefId(reference_id) : document.reference_id;
+
       const validReferenceTypes = ['trip', 'transport', 'transportation', 'lodging', 'activity'];
-      if (!validReferenceTypes.includes(reference_type)) {
+      if (!validReferenceTypes.includes(nextType)) {
         return res.status(400).json({ message: 'Invalid reference type' });
       }
+      if (nextType === 'transport') nextType = 'transportation';
 
-      // Check validity and resolving tripId for the new reference
-      const newTripId = getTripIdFromReference(reference_type, reference_id);
+      // The new target must exist...
+      const newTripId = getTripIdFromReference(nextType, nextId);
       if (!newTripId) {
         return res.status(400).json({ message: 'Invalid reference ID or could not resolve trip.' });
       }
 
-      // Ensure we are not moving documents between trips (optional constraint, but good for consistency)
-      if (newTripId !== document.trip_id) {
+      // ...and live in the document's own trip
+      const currentTripId = document.trip_id
+        || getTripIdFromReference(document.reference_type, document.reference_id);
+      if (String(newTripId) !== String(currentTripId)) {
         return res.status(400).json({ message: 'Cannot move documents between different trips.' });
       }
 
-      // Check permission on the NEW reference (must have edit access to the destination trip/item)
-      // Since we verified trip_id matches and we checked access to the doc, and role is trip-based, 
-      // this is implicitly covered if roles are consistent. 
-      // But explicit check doesn't hurt.
-      if (!checkDocumentPermission(userId, reference_type, reference_id, ['owner', 'editor'])) {
+      // Access to the destination (same trip, so this mirrors the check
+      // above — kept explicit in case roles ever become per-item)
+      if (!checkDocumentPermission(userId, nextType, nextId, requiredRoles)) {
         return res.status(403).json({ message: 'Access Denied: You do not have permission to link to this item.' });
       }
     }
@@ -594,13 +634,9 @@ const updateDocument = (req, res) => {
     let updateFields = [];
     let params = [];
 
-    if (reference_type) {
-      updateFields.push('reference_type = ?');
-      params.push(reference_type === 'transport' ? 'transportation' : reference_type);
-    }
-    if (reference_id) {
-      updateFields.push('reference_id = ?');
-      params.push(normalizeRefId(reference_id));
+    if (nextType !== null) {
+      updateFields.push('reference_type = ?', 'reference_id = ?');
+      params.push(nextType, String(nextId));
     }
     if (is_personal !== undefined) {
       updateFields.push('is_personal = ?');

@@ -1,12 +1,15 @@
 // server/controllers/activityController.js
 const { db } = require('../db/database');
+const { resolveUpload } = require('../utils/uploadPaths');
 const { authorizeTrip } = require('../utils/tripAuth');
 const { normalizeExactTime } = require('../utils/timeFields');
 const {
-  attachParticipants, applyParticipantsFromRequest, getParticipantIds, deleteParticipants
+  attachParticipants, applyParticipantsFromRequest, checkParticipantsFromRequest,
+  getParticipantIds, deleteParticipants
 } = require('../utils/itemParticipants');
 const { validationResult } = require('express-validator');
 const { queueNotificationsForTripMembers } = require('../utils/emailQueueService');
+const { formatEmailDate } = require('../utils/emailService');
 const { emitToTrip } = require('../utils/socketService');
 const path = require('path'); // Import path
 const fs = require('fs'); // Import fs
@@ -113,6 +116,9 @@ const createActivity = (req, res) => {
       return res.status(404).json({ message: 'Trip not found' });
     }
 
+    // Reject a bad participant list before anything is written
+    if (!checkParticipantsFromRequest(res, tripId, req.body.participant_ids)) return;
+
     // Validate date is within trip range
     if (date < trip.start_date || date > trip.end_date) {
       return res.status(400).json({ message: 'Activity date must be within trip dates' });
@@ -146,7 +152,7 @@ const createActivity = (req, res) => {
     // Queue notification emails for other trip members (batched)
     const updateData = {
       activityName: name,
-      activityDate: new Date(date).toLocaleDateString(),
+      activityDate: formatEmailDate(date),
       activityTime: time || '',
       activityLocation: location || 'N/A',
       activityCode: confirmation_code || '',
@@ -208,6 +214,9 @@ const updateActivity = (req, res) => {
     // resolves the trip from a client-supplied id, which must not be trusted here.
     if (!authorizeTrip(res, activity.trip_id, req.user.id, 'edit')) return;
 
+    // Reject a bad participant list before anything is written
+    if (!checkParticipantsFromRequest(res, activity.trip_id, req.body.participant_ids)) return;
+
     // Check trip dates
     const trip = db.prepare('SELECT * FROM trips WHERE id = ?').get(activity.trip_id);
     if (!trip) {
@@ -229,7 +238,7 @@ const updateActivity = (req, res) => {
       // Try to delete the old image file if it exists
       if (activity.banner_image) {
         try {
-          const oldImagePath = path.join(__dirname, '..', activity.banner_image);
+          const oldImagePath = resolveUpload(activity.banner_image);
           if (fs.existsSync(oldImagePath)) {
             fs.unlinkSync(oldImagePath);
           }
@@ -241,7 +250,7 @@ const updateActivity = (req, res) => {
       // Handle explicit request to remove the banner
       if (activity.banner_image) {
         try {
-          const oldImagePath = path.join(__dirname, '..', activity.banner_image);
+          const oldImagePath = resolveUpload(activity.banner_image);
           if (fs.existsSync(oldImagePath)) {
             fs.unlinkSync(oldImagePath);
           }
@@ -314,7 +323,7 @@ const deleteActivity = (req, res) => {
       // Delete banner image if exists
       if (activity.banner_image) {
         try { // Add try-catch for file deletion
-          const imagePath = path.join(__dirname, '..', activity.banner_image);
+          const imagePath = resolveUpload(activity.banner_image);
           if (fs.existsSync(imagePath)) {
             fs.unlinkSync(imagePath);
           }
@@ -348,7 +357,7 @@ const deleteActivity = (req, res) => {
       db.prepare('COMMIT').run();
 
       // Broadcast to other users viewing this trip
-      emitToTrip(activity.trip_id, 'activity:deleted', activityId);
+      emitToTrip(activity.trip_id, 'activity:deleted', Number(activityId));
 
       return res.status(200).json({
         message: 'Activity deleted successfully'

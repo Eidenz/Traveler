@@ -91,7 +91,28 @@ const applyParticipantsFromRequest = (res, itemType, itemId, tripId, rawField) =
   return true;
 };
 
+/**
+ * Validation half of applyParticipantsFromRequest, without writing anything.
+ * Controllers call this BEFORE they insert or update the item, so a bad
+ * participant list rejects the whole request instead of answering 400 after
+ * the item has already been saved (which invited a retry and a duplicate).
+ */
+const checkParticipantsFromRequest = (res, tripId, rawField) => {
+  const ids = parseParticipantIds(rawField);
+  if (ids === null) return true;
+  if (ids === false) {
+    res.status(400).json({ message: 'participant_ids must be a JSON array of user ids' });
+    return false;
+  }
+  if (!areTripMembers(tripId, ids)) {
+    res.status(400).json({ message: 'All participants must be members of the trip' });
+    return false;
+  }
+  return true;
+};
+
 module.exports = {
+  checkParticipantsFromRequest,
   parseParticipantIds,
   areTripMembers,
   setParticipants,

@@ -24,19 +24,15 @@ router.get('/', (req, res) => {
       return res.status(400).json({ error: 'Invalid URL' });
     }
 
-    // Match /trips/:tripId
-    const tripMatch = parsedUrl.pathname.match(/^\/trips\/([^/]+)$/);
-    // Match /trip/public/:token
+    // Only public share links (/trip/public/:token) are embeddable. This
+    // endpoint takes no authentication, so a private /trips/:tripId URL is
+    // deliberately not resolved: it would describe the trip to anyone who
+    // knows its id.
     const publicTripMatch = parsedUrl.pathname.match(/^\/trip\/public\/([^/]+)$/);
 
     // Derive baseUrl from the url param's origin to ensure correct protocol
     // behind reverse proxies (req.protocol may be 'http' even when accessed via HTTPS)
     const baseUrl = parsedUrl.origin;
-
-    if (tripMatch) {
-      const tripId = tripMatch[1];
-      return handleTrip(res, tripId, url, baseUrl);
-    }
 
     if (publicTripMatch) {
       const token = publicTripMatch[1];
@@ -49,21 +45,6 @@ router.get('/', (req, res) => {
     res.status(500).json({ error: 'Internal server error' });
   }
 });
-
-function handleTrip(res, tripId, originalUrl, baseUrl) {
-  const trip = db.prepare(`
-    SELECT t.id, t.name, t.description, t.location, t.start_date, t.end_date, t.cover_image,
-      (SELECT COUNT(*) FROM trip_members WHERE trip_id = t.id) as member_count,
-      (SELECT COUNT(*) FROM activities WHERE trip_id = t.id) as activity_count
-    FROM trips t WHERE t.id = ?
-  `).get(tripId);
-
-  if (!trip) {
-    return res.status(404).json({ error: 'Trip not found' });
-  }
-
-  return res.json(buildTripOEmbed(trip, originalUrl, baseUrl));
-}
 
 function handlePublicTrip(res, token, originalUrl, baseUrl) {
   const trip = db.prepare(`

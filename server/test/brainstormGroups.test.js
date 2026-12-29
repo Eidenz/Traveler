@@ -118,3 +118,41 @@ test('item status: personal scope is private, group scope is shared', async () =
   const list = (await owner.api.get(`/brainstorm/trip/${tripId}`)).data.items;
   assert.equal(list.find(i => i.id === item.id).my_status, 'dismissed');
 });
+
+test('brainstorm fields can be cleared, and untouched fields are kept', async () => {
+  const form = new FormData();
+  form.append('type', 'place');
+  form.append('title', 'Trailhead');
+  form.append('content', 'Bring water');
+  form.append('url', 'https://example.com/trail');
+  form.append('location_name', 'Fujinomiya, Shizuoka, Japan');
+  form.append('latitude', '35.3606');
+  form.append('longitude', '138.7274');
+  const created = (await owner.api.post(`/brainstorm/trip/${tripId}`, form)).data.item;
+
+  const put = async (fields) => {
+    const body = new FormData();
+    for (const [k, v] of Object.entries(fields)) body.append(k, v);
+    return (await owner.api.put(`/brainstorm/${created.id}?tripId=${tripId}`, body)).data.item;
+  };
+
+  // Changing only the title leaves the exact pin and everything else alone
+  const renamed = await put({ title: 'Trailhead (5th station)' });
+  assert.equal(renamed.title, 'Trailhead (5th station)');
+  assert.equal(renamed.content, 'Bring water');
+  assert.equal(renamed.latitude, 35.3606);
+  assert.equal(renamed.longitude, 138.7274);
+  assert.equal(renamed.location_name, 'Fujinomiya, Shizuoka, Japan');
+
+  // Emptied text fields are cleared
+  const cleared = await put({ content: '', url: '' });
+  assert.equal(cleared.content, null);
+  assert.equal(cleared.url, null);
+  assert.equal(cleared.title, 'Trailhead (5th station)');
+
+  // Removing the place removes name and pin together
+  const unpinned = await put({ location_name: '', clear_location: 'true' });
+  assert.equal(unpinned.location_name, null);
+  assert.equal(unpinned.latitude, null);
+  assert.equal(unpinned.longitude, null);
+});

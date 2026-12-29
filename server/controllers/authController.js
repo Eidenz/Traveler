@@ -5,6 +5,13 @@ const crypto = require('crypto');
 const { db } = require('../db/database');
 const { validationResult } = require('express-validator');
 const { sendEmail } = require('../utils/emailService'); // Added
+const { normalizeEmail, findUserByEmail } = require('../utils/userLookup');
+
+// Self-service sign-up can be closed on private instances (existing accounts
+// keep working; new people are then added by whoever runs the server, by
+// opening it temporarily). Anything but an explicit off value leaves it open.
+const REGISTRATION_OPEN = !['false', '0', 'no', 'off']
+  .includes(String(process.env.ALLOW_REGISTRATION ?? 'true').trim().toLowerCase());
 
 // Session token lifetimes. Kept short-ish because tokens cannot be revoked
 // individually — only en masse via password_changed_at. Active clients stay
@@ -32,10 +39,16 @@ const register = async (req, res) => {
       return res.status(400).json({ errors: errors.array() });
     }
 
-    const { name, email, password } = req.body;
+    if (!REGISTRATION_OPEN) {
+      return res.status(403).json({ message: 'Registration is closed on this server' });
+    }
+
+    const { name, password } = req.body;
+    // Addresses are stored lower-cased and matched case-insensitively
+    const email = normalizeEmail(req.body.email);
 
     // Check if user already exists
-    const existingUser = db.prepare('SELECT * FROM users WHERE email = ?').get(email);
+    const existingUser = findUserByEmail(email);
     if (existingUser) {
       return res.status(400).json({ message: 'User already exists with this email' });
     }
@@ -80,7 +93,7 @@ const login = async (req, res) => {
     const { email, password } = req.body;
 
     // Check if user exists
-    const user = db.prepare('SELECT * FROM users WHERE email = ?').get(email);
+    const user = findUserByEmail(email);
     if (!user) {
       return res.status(400).json({ message: 'Invalid credentials' });
     }
@@ -136,7 +149,7 @@ const forgotPassword = async (req, res) => {
     }
 
     const { email } = req.body;
-    const user = db.prepare('SELECT * FROM users WHERE email = ?').get(email);
+    const user = findUserByEmail(email);
 
     if (!user) {
       // Don't reveal if user exists or not
@@ -164,13 +177,7 @@ const forgotPassword = async (req, res) => {
     const emailData = {
       userName: user.name,
       userEmail: user.email,
-      resetLink: resetUrl,
-      privacyLink: `${process.env.FRONTEND_URL}/privacy`, // Replace with actual link
-      termsLink: `${process.env.FRONTEND_URL}/terms`, // Replace with actual link
-      unsubscribeLink: `${process.env.FRONTEND_URL}/unsubscribe`, // Replace with actual link
-      facebookLink: 'https://facebook.com', // Replace with actual link
-      twitterLink: 'https://twitter.com', // Replace with actual link
-      instagramLink: 'https://instagram.com' // Replace with actual link
+      resetLink: resetUrl
     };
 
     sendEmail(
@@ -262,7 +269,15 @@ const refreshToken = (req, res) => {
   }
 };
 
+/**
+ * Public, static facts the sign-in pages need before anyone is logged in.
+ */
+const getAuthConfig = (req, res) => {
+  return res.status(200).json({ registration_open: REGISTRATION_OPEN });
+};
+
 module.exports = {
+  getAuthConfig,
   register,
   login,
   getCurrentUser,

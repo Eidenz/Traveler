@@ -33,10 +33,13 @@ async function startServer(opts = {}) {
       NODE_ENV: opts.rateLimitEnabled ? 'ratelimit-test' : 'test',
       PORT: String(port),
       DB_PATH: dbPath,
+      // Uploads go next to the throwaway database and are removed with it
+      UPLOADS_DIR: path.join(dbDir, 'uploads'),
       JWT_SECRET: 'test-secret-not-for-production-0123456789abcdef',
       // No SMTP config: outbound mail is skipped/failed harmlessly in tests
       EMAIL_HOST: '',
       EMAIL_USER: '',
+      EMAIL_PASS: '',
       EMAIL_PASSWORD: '',
       ...(opts.env || {}),
     },

@@ -68,11 +68,16 @@ const getTripChecklists = (req, res) => {
     // fetching every item: actioned statuses over (items × audience size).
     // Mirrors the per-item completion.percentage of getChecklist (which
     // counts checked + skipped against the checklist's audience).
+    // Only ticks of current trip members count. A member who was removed
+    // leaves their ticks behind; counting them against the smaller group
+    // pushed progress past 100%.
     const actionedStmt = db.prepare(`
       SELECT COUNT(*) as actioned
       FROM checklist_item_user_status cius
       JOIN checklist_items ci ON cius.item_id = ci.id
+      JOIN checklists c ON c.id = ci.checklist_id
       WHERE ci.checklist_id = ? AND cius.status IN ('checked', 'skipped')
+        AND cius.user_id IN (SELECT user_id FROM trip_members WHERE trip_id = c.trip_id)
     `);
     const withProgress = checklists.map(checklist => {
       const audienceSize = getChecklistAudience(checklist).length;
@@ -118,6 +123,7 @@ const getChecklist = (req, res) => {
     // Users this checklist's completion is measured against
     // (all trip members for shared, only the creator for personal)
     const tripMembers = getChecklistAudience(checklist).map(id => ({ user_id: id }));
+    const audienceIds = new Set(tripMembers.map(m => m.user_id));
 
     // Get items
     const items = db.prepare(`
@@ -132,13 +138,14 @@ const getChecklist = (req, res) => {
 
     // For each item, get the user-specific statuses
     const itemsWithUserStatus = items.map(item => {
-      // Get all user statuses for this item
+      // Get all user statuses for this item (ticks of people no longer on
+      // the trip are ignored, see getTripChecklists)
       const userStatuses = db.prepare(`
         SELECT cus.*, u.name, u.profile_image
         FROM checklist_item_user_status cus
         JOIN users u ON cus.user_id = u.id
         WHERE cus.item_id = ?
-      `).all(item.id);
+      `).all(item.id).filter(s => audienceIds.has(s.user_id));
 
       // Get current user's status
       const currentUserStatus = db.prepare(`
@@ -299,7 +306,7 @@ const updateUserItemStatus = async (req, res) => {
       if (!checklist.is_personal) {
         emitToTrip(checklist.trip_id, 'checklistItem:toggled', {
           checklistId: item.checklist_id,
-          itemId: itemId,
+          itemId: Number(itemId),
           checked: status === 'checked',
           status: status,
           item: {
@@ -495,7 +502,7 @@ const deleteChecklist = (req, res) => {
 
     // Emit socket event for real-time update (exclude sender)
     if (!checklist.is_personal) {
-      emitToTrip(tripId, 'checklist:deleted', checklistId, userId);
+      emitToTrip(tripId, 'checklist:deleted', Number(checklistId), userId);
     }
 
     return res.status(200).json({
@@ -548,7 +555,7 @@ const createChecklistItem = (req, res) => {
 
     // Emit socket event for real-time update (exclude sender)
     if (!checklist.is_personal) {
-      emitToTrip(checklist.trip_id, 'checklistItem:created', { checklistId, item }, userId);
+      emitToTrip(checklist.trip_id, 'checklistItem:created', { checklistId: Number(checklistId), item }, userId);
     }
 
     return res.status(201).json({
@@ -673,7 +680,7 @@ const deleteChecklistItem = (req, res) => {
 
     // Emit socket event for real-time update (exclude sender)
     if (!checklist.is_personal) {
-      emitToTrip(checklist.trip_id, 'checklistItem:deleted', { checklistId: item.checklist_id, itemId }, userId);
+      emitToTrip(checklist.trip_id, 'checklistItem:deleted', { checklistId: item.checklist_id, itemId: Number(itemId) }, userId);
     }
 
     return res.status(200).json({

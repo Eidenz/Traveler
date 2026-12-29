@@ -207,8 +207,10 @@
 
                     <div class="trip-owner"
                         style="display: flex; align-items: center; margin-top: 20px; margin-bottom: 30px; padding: 15px; background-color: #f3f4f6; border-radius: 8px;">
+                        {{#if ownerAvatar}}
                         <img src="{{ownerAvatar}}" alt="{{ownerName}}" class="owner-avatar"
                             style="width: 40px; height: 40px; border-radius: 50%; margin-right: 15px; object-fit: cover;">
+                        {{/if}}
                         <div>
                             <div style="font-weight: 600;">{{ownerName}}</div>
                             <div style="font-size: 14px; color: #6b7280;">Trip Owner</div>

@@ -126,3 +126,37 @@ test('removing a member from the trip drops them from participant lists', async 
   const item = trip.data.activities.find(a => a.id === id);
   assert.deepEqual(item.participant_ids, [bob.user.id]);
 });
+
+test('a bad participant list rejects the request without saving the item', async () => {
+  const count = async () => (await alice.api.get(`/activities/trip/${tripId}`)).data.activities.length;
+  const before = await count();
+
+  const form = new FormData();
+  form.append('name', 'Should not exist');
+  form.append('date', '2026-08-02');
+  form.append('participant_ids', JSON.stringify([outsider.user.id]));
+  const res = await alice.api.post(`/activities/trip/${tripId}`, form);
+  assert.equal(res.status, 400);
+  assert.equal(await count(), before, 'nothing was created');
+
+  // Same on update: the rejected request changes nothing
+  const ok = new FormData();
+  ok.append('name', 'Original name');
+  ok.append('date', '2026-08-02');
+  const created = (await alice.api.post(`/activities/trip/${tripId}`, ok)).data.activity;
+  const bad = new FormData();
+  bad.append('name', 'Renamed');
+  bad.append('date', '2026-08-02');
+  bad.append('participant_ids', 'not json');
+  assert.equal((await alice.api.put(`/activities/${created.id}?tripId=${tripId}`, bad)).status, 400);
+  const after = (await alice.api.get(`/activities/${created.id}?tripId=${tripId}`)).data.activity;
+  assert.equal(after.name, 'Original name');
+});
+
+test('a lodging stay cannot end before it starts', async () => {
+  const form = new FormData();
+  form.append('name', 'Backwards hotel');
+  form.append('check_in', '2026-08-05');
+  form.append('check_out', '2026-08-03');
+  assert.equal((await alice.api.post(`/lodging/trip/${tripId}`, form)).status, 400);
+});

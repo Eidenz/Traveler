@@ -372,3 +372,125 @@ test('photo album link is validated, persisted, and kept off the public view', a
   assert.strictEqual(pub.status, 200);
   assert.strictEqual(pub.data.trip.photo_album_url, undefined);
 });
+
+// ---------------------------------------------------------------------------
+// Email addresses are case-insensitive
+// ---------------------------------------------------------------------------
+
+test('login, sign-up and sharing ignore the letter case of an email', async () => {
+  const mixed = await registerUser(server.baseUrl, { name: 'Mixed', email: 'Mixed.Case@Example.com' });
+  assert.strictEqual(mixed.user.email, 'mixed.case@example.com', 'stored lower-cased');
+
+  const anonymous = client(server.baseUrl);
+  for (const email of ['mixed.case@example.com', 'MIXED.CASE@EXAMPLE.COM', 'Mixed.Case@Example.com']) {
+    const res = await anonymous.post('/auth/login', { email, password: 'secret123' });
+    assert.strictEqual(res.status, 200, `login as ${email}`);
+    assert.strictEqual(res.data.user.id, mixed.user.id);
+  }
+
+  // No second account for the same mailbox
+  const dup = await anonymous.post('/auth/register', { name: 'Dup', email: 'MIXED.case@example.com', password: 'secret123' });
+  assert.strictEqual(dup.status, 400);
+
+  // Sharing finds them however the owner types the address
+  const owner = await registerUser(server.baseUrl, { name: 'Sharer', email: 'case-sharer@example.com' });
+  const tripId = await createTrip(owner.api);
+  const share = await owner.api.post(`/trips/${tripId}/share`, { email: 'MIXED.CASE@example.com', role: 'viewer' });
+  assert.strictEqual(share.status, 200);
+  assert.strictEqual((await mixed.api.get(`/trips/${tripId}`)).status, 200);
+});
+
+test('an account registered with capitals before normalisation can still sign in', async () => {
+  // Simulate a pre-existing row: write the mixed-case address straight into the DB
+  const Database = require('better-sqlite3');
+  const legacy = await registerUser(server.baseUrl, { name: 'Legacy', email: 'legacy.user@example.com' });
+  const db = new Database(server.dbPath);
+  db.prepare('UPDATE users SET email = ? WHERE id = ?').run('Legacy.User@Example.com', legacy.user.id);
+  db.close();
+
+  const anonymous = client(server.baseUrl);
+  for (const email of ['Legacy.User@Example.com', 'legacy.user@example.com']) {
+    const res = await anonymous.post('/auth/login', { email, password: 'secret123' });
+    assert.strictEqual(res.status, 200, `login as ${email}`);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Closing sign-up
+// ---------------------------------------------------------------------------
+
+test('ALLOW_REGISTRATION=false closes sign-up but not sign-in', async () => {
+  const Database = require('better-sqlite3');
+  const bcrypt = require('bcrypt');
+  const closed = await startServer({ env: { ALLOW_REGISTRATION: 'false' } });
+  try {
+    const anonymous = client(closed.baseUrl);
+    const res = await anonymous.post('/auth/register', { name: 'New', email: 'new@example.com', password: 'secret123' });
+    assert.strictEqual(res.status, 403);
+
+    // An account that already exists keeps working
+    const db = new Database(closed.dbPath);
+    db.prepare('INSERT INTO users (name, email, password) VALUES (?, ?, ?)')
+      .run('Existing', 'existing@example.com', bcrypt.hashSync('secret123', 4));
+    db.close();
+    const login = await anonymous.post('/auth/login', { email: 'existing@example.com', password: 'secret123' });
+    assert.strictEqual(login.status, 200);
+  } finally {
+    await closed.stop();
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Picture uploads
+// ---------------------------------------------------------------------------
+
+test('picture uploads are capped and rejected with a readable 400', async () => {
+  const small = await startServer({ env: { UPLOAD_IMAGE_MAX_MB: '1' } });
+  try {
+    const user = await registerUser(small.baseUrl, { name: 'Pic', email: 'pic@example.com' });
+
+    const tripForm = (bytes, filename) => {
+      const form = new FormData();
+      form.append('name', 'Cover test');
+      form.append('start_date', '2026-08-01');
+      form.append('end_date', '2026-08-02');
+      form.append('cover_image', new Blob([Buffer.alloc(bytes, 1)], { type: 'image/png' }), filename);
+      return form;
+    };
+
+    const ok = await user.api.post('/trips', tripForm(200 * 1024, 'cover.png'));
+    assert.strictEqual(ok.status, 201);
+    assert.match(ok.data.trip.cover_image, /^\/uploads\/trips\//);
+
+    const tooBig = await user.api.post('/trips', tripForm(2 * 1024 * 1024, 'huge.png'));
+    assert.strictEqual(tooBig.status, 400);
+    assert.match(tooBig.data.message, /too large/i);
+
+    const wrongType = await user.api.post('/trips', tripForm(1024, 'page.html'));
+    assert.strictEqual(wrongType.status, 400);
+    assert.match(wrongType.data.message, /Invalid file type/);
+
+    // The brainstorm picture field takes pictures only
+    const tripId = ok.data.trip.id;
+    const note = new FormData();
+    note.append('type', 'image');
+    note.append('image', new Blob(['not a picture'], { type: 'text/plain' }), 'notes.txt');
+    assert.strictEqual((await user.api.post(`/brainstorm/trip/${tripId}`, note)).status, 400);
+  } finally {
+    await small.stop();
+  }
+});
+
+test('the sign-in pages can ask whether sign-up is open', async () => {
+  const open = await client(server.baseUrl).get('/auth/config');
+  assert.strictEqual(open.status, 200);
+  assert.strictEqual(open.data.registration_open, true);
+
+  const closed = await startServer({ env: { ALLOW_REGISTRATION: 'false' } });
+  try {
+    const res = await client(closed.baseUrl).get('/auth/config');
+    assert.strictEqual(res.data.registration_open, false);
+  } finally {
+    await closed.stop();
+  }
+});

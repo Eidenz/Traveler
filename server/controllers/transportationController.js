@@ -1,12 +1,15 @@
 // server/controllers/transportationController.js
 const { db } = require('../db/database');
+const { resolveUpload } = require('../utils/uploadPaths');
 const { authorizeTrip } = require('../utils/tripAuth');
 const { normalizeExactTime } = require('../utils/timeFields');
 const {
-  attachParticipants, applyParticipantsFromRequest, getParticipantIds, deleteParticipants
+  attachParticipants, applyParticipantsFromRequest, checkParticipantsFromRequest,
+  getParticipantIds, deleteParticipants
 } = require('../utils/itemParticipants');
 const { validationResult } = require('express-validator');
 const { queueNotificationsForTripMembers } = require('../utils/emailQueueService');
+const { formatEmailDate } = require('../utils/emailService');
 const { emitToTrip } = require('../utils/socketService');
 const path = require('path');
 const fs = require('fs');
@@ -142,6 +145,9 @@ const createTransportation = (req, res) => {
       return res.status(404).json({ message: 'Trip not found' });
     }
 
+    // Reject a bad participant list before anything is written
+    if (!checkParticipantsFromRequest(res, tripId, req.body.participant_ids)) return;
+
     // Handle banner image if uploaded
     let bannerImage = null;
     if (req.file) {
@@ -183,7 +189,7 @@ const createTransportation = (req, res) => {
       transportCompany: company || 'N/A',
       transportFrom: from_location,
       transportTo: to_location,
-      transportDate: new Date(departure_date).toLocaleDateString(),
+      transportDate: formatEmailDate(departure_date),
       transportTime: departure_time || '',
       transportCode: confirmation_code || '',
       transportImage: bannerImage ? `${process.env.FRONTEND_URL}${bannerImage}` : null
@@ -255,6 +261,9 @@ const updateTransportation = (req, res) => {
     // resolves the trip from a client-supplied id, which must not be trusted here.
     if (!authorizeTrip(res, transportation.trip_id, req.user.id, 'edit')) return;
 
+    // Reject a bad participant list before anything is written
+    if (!checkParticipantsFromRequest(res, transportation.trip_id, req.body.participant_ids)) return;
+
     // Handle banner image if uploaded
     let bannerImage = transportation.banner_image;
 
@@ -265,7 +274,7 @@ const updateTransportation = (req, res) => {
       // Try to delete the old image file if it exists
       if (transportation.banner_image) {
         try {
-          const oldImagePath = path.join(__dirname, '..', transportation.banner_image);
+          const oldImagePath = resolveUpload(transportation.banner_image);
           if (fs.existsSync(oldImagePath)) {
             fs.unlinkSync(oldImagePath);
           }
@@ -277,7 +286,7 @@ const updateTransportation = (req, res) => {
       // Handle explicit request to remove the banner
       if (transportation.banner_image) {
         try {
-          const oldImagePath = path.join(__dirname, '..', transportation.banner_image);
+          const oldImagePath = resolveUpload(transportation.banner_image);
           if (fs.existsSync(oldImagePath)) {
             fs.unlinkSync(oldImagePath);
           }
@@ -359,7 +368,7 @@ const deleteTransportation = (req, res) => {
       // Delete banner image if exists
       if (transportation.banner_image) {
         try { // Add try-catch for file deletion
-          const imagePath = path.join(__dirname, '..', transportation.banner_image);
+          const imagePath = resolveUpload(transportation.banner_image);
           if (fs.existsSync(imagePath)) {
             fs.unlinkSync(imagePath);
           }
@@ -391,7 +400,7 @@ const deleteTransportation = (req, res) => {
       db.prepare('COMMIT').run();
 
       // Broadcast to other users viewing this trip
-      emitToTrip(transportation.trip_id, 'transport:deleted', transportId);
+      emitToTrip(transportation.trip_id, 'transport:deleted', Number(transportId));
 
       return res.status(200).json({
         message: 'Transportation deleted successfully'

@@ -1,5 +1,7 @@
 // server/controllers/brainstormController.js
 const { db } = require('../db/database');
+const { resolveUpload } = require('../utils/uploadPaths');
+const { authorizeTrip } = require('../utils/tripAuth');
 const fs = require('fs');
 const path = require('path');
 
@@ -94,6 +96,11 @@ const getBrainstormItem = async (req, res) => {
         if (!item) {
             return res.status(404).json({ message: 'Brainstorm item not found' });
         }
+
+        // The route is keyed by the item id alone, so membership has to be
+        // checked against the trip that owns the item (ids are sequential —
+        // without this any account could read any trip's ideas).
+        if (!authorizeTrip(res, item.trip_id, req.user.id, 'view')) return;
 
         res.json({ item });
     } catch (error) {
@@ -231,7 +238,7 @@ const updateBrainstormItem = async (req, res) => {
         let imagePath = existingItem.image_path;
         if (remove_image === 'true' && existingItem.image_path) {
             // Delete old image file
-            const oldPath = path.join(__dirname, '..', existingItem.image_path);
+            const oldPath = resolveUpload(existingItem.image_path);
             if (fs.existsSync(oldPath)) {
                 fs.unlinkSync(oldPath);
             }
@@ -240,7 +247,7 @@ const updateBrainstormItem = async (req, res) => {
         if (req.file) {
             // Delete old image if exists
             if (existingItem.image_path) {
-                const oldPath = path.join(__dirname, '..', existingItem.image_path);
+                const oldPath = resolveUpload(existingItem.image_path);
                 if (fs.existsSync(oldPath)) {
                     fs.unlinkSync(oldPath);
                 }
@@ -248,15 +255,32 @@ const updateBrainstormItem = async (req, res) => {
             imagePath = `/uploads/${req.file.filename}`;
         }
 
+        // Text fields: absent keeps the stored value, an empty string CLEARS
+        // it. (They used to go through COALESCE, so a field could be changed
+        // but never emptied — the old text came back after every save.)
+        const textField = (incoming, current) => {
+            if (incoming === undefined || incoming === null) return current;
+            return String(incoming).trim() === '' ? null : incoming;
+        };
+        // Coordinates: absent or empty keeps them; clear_location drops the
+        // place altogether (name and pin)
+        const clearLocation = req.body.clear_location === 'true' || req.body.clear_location === true;
+        const coordinate = (incoming, current) => {
+            if (clearLocation) return null;
+            if (incoming === undefined || incoming === null || incoming === '') return current;
+            const n = Number(incoming);
+            return Number.isFinite(n) ? n : current;
+        };
+
         db.prepare(`
       UPDATE brainstorm_items SET
-        title = COALESCE(?, title),
-        content = COALESCE(?, content),
-        url = COALESCE(?, url),
+        title = ?,
+        content = ?,
+        url = ?,
         image_path = ?,
-        latitude = COALESCE(?, latitude),
-        longitude = COALESCE(?, longitude),
-        location_name = COALESCE(?, location_name),
+        latitude = ?,
+        longitude = ?,
+        location_name = ?,
         position_x = COALESCE(?, position_x),
         position_y = COALESCE(?, position_y),
         color = COALESCE(?, color),
@@ -265,13 +289,13 @@ const updateBrainstormItem = async (req, res) => {
         updated_at = CURRENT_TIMESTAMP
       WHERE id = ?
     `).run(
-            title,
-            content,
-            url,
+            textField(title, existingItem.title),
+            textField(content, existingItem.content),
+            textField(url, existingItem.url),
             imagePath,
-            latitude,
-            longitude,
-            location_name,
+            coordinate(latitude, existingItem.latitude),
+            coordinate(longitude, existingItem.longitude),
+            clearLocation ? null : textField(location_name, existingItem.location_name),
             position_x,
             position_y,
             color,
@@ -392,7 +416,7 @@ const deleteBrainstormItem = async (req, res) => {
 
         // Delete image file if exists
         if (item.image_path) {
-            const imagePath = path.join(__dirname, '..', item.image_path);
+            const imagePath = resolveUpload(item.image_path);
             if (fs.existsSync(imagePath)) {
                 fs.unlinkSync(imagePath);
             }

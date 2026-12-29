@@ -141,3 +141,24 @@ test('personal checklist progress is measured against the creator alone', async 
   assert.equal(summary.group_percentage, 100);
   assert.equal(summary.user_completed_items, 1);
 });
+
+test('progress never counts the ticks of someone who left the trip', async () => {
+  const a = await registerUser(server.baseUrl, { name: 'Stay', email: 'cl-stay@test.local' });
+  const b = await registerUser(server.baseUrl, { name: 'Gone', email: 'cl-gone@test.local' });
+  const trip = await createTrip(a.api, { name: 'Progress Trip' });
+  await a.api.post(`/trips/${trip}/share`, { email: 'cl-gone@test.local', role: 'editor' });
+
+  const list = (await a.api.post(`/checklists/trip/${trip}`, { name: 'Packing' })).data.checklist;
+  const item = (await a.api.post(`/checklists/${list.id}/items`, { description: 'Passport' })).data.item;
+  await a.api.patch(`/checklists/items/${item.id}/user-status?tripId=${trip}`, { status: 'checked' });
+  await b.api.patch(`/checklists/items/${item.id}/user-status?tripId=${trip}`, { status: 'checked' });
+
+  await a.api.delete(`/trips/${trip}/members/${b.user.id}`);
+
+  const lists = (await a.api.get(`/checklists/trip/${trip}`)).data.checklists;
+  assert.equal(lists.find((c) => c.id === list.id).group_percentage, 100);
+  const detail = (await a.api.get(`/checklists/${list.id}`)).data.items[0];
+  assert.equal(detail.completion.percentage, 100);
+  assert.equal(detail.completion.checked_count, 1);
+  assert.deepEqual(detail.user_statuses.map((s) => s.user_id), [a.user.id]);
+});
